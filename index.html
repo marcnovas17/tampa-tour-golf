@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tampa Tour</title>
+<meta name="description" content="The Tampa Tour golf league: next tournament, tee times, FedEx Cup standings, past results and the roster.">
+<meta property="og:title" content="Tampa Tour">
+<meta property="og:description" content="Next tournament, tee times, standings and results for the Tampa Tour golf league.">
+<meta property="og:image" content="https://tampatourgolf.com/logo.webp">
+<link rel="icon" href="logo.webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<nav aria-label="Sections">
+  <img src="logo.webp" alt="">
+  <b>Tampa Tour</b>
+  <div class="scroll">
+    <a href="#event">Next event</a>
+    <a href="#teesheet">Tee times</a>
+    <a href="#live">Live scoring</a>
+    <a href="#standings">Standings</a>
+    <a href="#results">Results</a>
+    <a href="#roster">Roster</a>
+    <a href="#join">Join</a>
+  </div>
+  <button type="button" class="admbtn" id="admbtn" hidden>Admin</button>
+</nav>
+
+<header class="band">
+  <svg viewBox="0 0 1440 700" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f3b5c"/><stop offset=".55" stop-color="#e98a3a"/><stop offset=".8" stop-color="#ffc85a"/></linearGradient>
+      <linearGradient id="fw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f8a4a"/><stop offset="1" stop-color="#0b3320"/></linearGradient>
+      <radialGradient id="sun"><stop offset="0" stop-color="#fff4c8"/><stop offset=".55" stop-color="#ffd46b" stop-opacity=".9"/><stop offset="1" stop-color="#ffd46b" stop-opacity="0"/></radialGradient>
+    </defs>
+    <rect width="1440" height="700" fill="url(#sky)"/>
+    <circle cx="1080" cy="430" r="190" fill="url(#sun)"/>
+    <g fill="#1f4a5e" opacity=".55">
+      <rect x="820" y="330" width="44" height="130"/><rect x="872" y="280" width="54" height="180"/><rect x="934" y="350" width="40" height="110"/>
+      <rect x="1150" y="300" width="50" height="160"/><rect x="1208" y="340" width="42" height="120"/><rect x="1258" y="270" width="36" height="190"/>
+    </g>
+    <path d="M0 470q360-40 720-10t720-20v260H0z" fill="#1e6b3a"/>
+    <path d="M0 520q420-60 820-20t620 10v190H0z" fill="url(#fw)"/>
+    <ellipse cx="1080" cy="560" rx="170" ry="26" fill="#3fa35c"/>
+    <ellipse cx="900" cy="600" rx="90" ry="14" fill="#e9d29a"/>
+    <path d="M1108 556v-110" stroke="#fff" stroke-width="4"/><path d="M1110 446l46 14-46 14z" fill="#e8412c"/>
+    <ellipse cx="1108" cy="558" rx="9" ry="3" fill="#0b3320"/>
+    <g fill="#0a2618">
+      <path d="M1360 700q-8-180 24-300l10 2q-26 126-20 298z"/>
+      <path d="M1388 402q-80-30-140 12q70-18 140-4zM1388 402q50-70 120-70q-60 20-112 78zM1388 402q-40-70-110-80q70 30 104 86zM1388 402q90 0 130 60q-60-40-128-52z"/>
+    </g>
+  </svg>
+  <div class="hero">
+    <img class="logo" src="logo.webp" alt="Tampa Tour logo: a golfer mid-swing over a green with a red flag, palm trees and the Tampa skyline at sunrise, above a shield reading Tampa Tour and a golf ball">
+    <div>
+      <h1>Tampa Tour</h1>
+      <p class="sub" id="hero-sub">Our golf group's tournaments around Tampa Bay. 21 players chasing the Individual FedEx Cup. Pick your tee time, follow the scores live, see who's leading.</p>
+      <div class="next" id="next"></div>
+    </div>
+  </div>
+</header>
+
+<section id="event" class="band">
+  <div class="wrap event">
+    <div>
+      <h2>Next event</h2>
+      <p class="lead" id="ev-lead"></p>
+      <div class="facts" id="ev-facts"></div>
+      <p class="note">More dates get announced in the group chat and added here.</p>
+    </div>
+    <div id="teesheet" class="sheet">
+      <div class="sheet-top">
+        <div><h3>Tee times</h3><span class="note" style="margin:0" id="tee-sub">Tap Join on an open spot to pick your tee time and group.</span></div>
+      </div>
+      <p id="tee-status" class="tee-status" role="status"></p>
+      <div class="groups" id="groups"></div>
+    </div>
+  </div>
+</section>
+
+<section id="live" class="live band">
+  <div class="wrap">
+    <div>
+      <h2>Live scoring</h2>
+      <p class="lead">We keep score in Squabbit. On tournament day one person per foursome enters scores, and the leaderboard updates for everyone in real time.</p>
+      <ol class="steps">
+        <li id="live-1">Get the Squabbit app and join the event with the button here.</li>
+        <li>One player in each foursome enters the group's scores hole by hole.</li>
+        <li>Not playing? Open the event to follow along. Squabbit asks you to log in or make a free account first.</li>
+      </ol>
+    </div>
+    <div class="board">
+      <div><span class="dot"></span><b>Leaderboard</b></div>
+      <div id="board-body"></div>
+    </div>
+  </div>
+</section>
+
+<section id="standings" class="stand band">
+  <div class="wrap">
+    <h2 id="st-h">Standings</h2>
+    <p class="lead" id="st-p"></p>
+    <div class="rows" id="rows"></div>
+    <p class="note" id="st-zero"></p>
+    <p class="note"><span id="st-note"></span> <a id="lg1" target="_blank" rel="noopener" style="color:#fff" hidden>See the live standings in Squabbit</a></p>
+  </div>
+</section>
+
+<section id="results" class="band">
+  <div class="wrap">
+    <h2>Past events</h2>
+    <p class="lead" id="res-lead"></p>
+    <div class="res" id="res"></div>
+  </div>
+</section>
+
+<section id="roster" class="band" style="padding-top:0">
+  <div class="wrap">
+    <h2>Roster</h2>
+    <p class="lead" id="rost-lead"></p>
+    <div class="roster" id="rost"></div>
+  </div>
+</section>
+
+<section id="join" class="join band">
+  <div class="wrap">
+    <div>
+      <h2>Play the Tour</h2>
+      <p class="lead" style="color:#3a3320">Everything is organized in the group chat. New players are welcome.</p>
+    </div>
+    <ol>
+      <li id="join-1">Ask a member to add you to the Tampa Tour group chat, and join the league in Squabbit.</li>
+      <li>Say you're in for the next event in the group chat. Once you're on the list, pick your tee time on this site with the group code from the chat.</li>
+      <li id="join-3">Join the event in Squabbit before tee off.</li>
+    </ol>
+  </div>
+</section>
+
+<footer class="band">
+  <div class="wrap">
+    <div><img src="logo.webp" alt=""><b>Tampa Tour</b></div>
+    <div>Golf tournaments around Tampa Bay, Florida.</div>
+    <div class="credit">A Marc Novas Group production</div>
+    <div class="foot-admin"><button type="button" class="linkbtn" id="loginlink">Organizer login</button></div>
+  </div>
+</footer>
+
+<!-- pick a spot -->
+<dialog id="pick" class="dlg" aria-labelledby="pick-h">
+  <form method="dialog" id="pick-form">
+    <h3 id="pick-h">Join this group</h3>
+    <p class="hint" id="pick-where"></p>
+    <label class="f"><span>Your name</span><select id="pick-name" required></select></label>
+    <label class="f" id="pick-code-wrap"><span>Group code (from the group chat)</span><input id="pick-code" autocomplete="off" autocapitalize="off"></label>
+    <p class="err" id="pick-err" role="alert"></p>
+    <div class="dlg-btns"><button type="button" class="ghost" id="pick-cancel">Cancel</button><button type="submit" class="save" id="pick-go">Join</button></div>
+  </form>
+</dialog>
+
+<!-- organizer login -->
+<dialog id="login" class="dlg" aria-labelledby="login-h">
+  <form method="dialog" id="login-form">
+    <h3 id="login-h">Organizer login</h3>
+    <label class="f"><span>Email</span><input id="login-email" type="email" autocomplete="username" required></label>
+    <label class="f"><span>Password</span><input id="login-pass" type="password" autocomplete="current-password" required></label>
+    <p class="err" id="login-err" role="alert"></p>
+    <div class="dlg-btns"><button type="button" class="ghost" id="login-cancel">Cancel</button><button type="submit" class="save" id="login-go">Log in</button></div>
+  </form>
+</dialog>
+
+<!-- admin -->
+<div id="adm" class="adm" hidden role="dialog" aria-modal="true" aria-labelledby="adm-h">
+  <div class="adm-in">
+    <div class="adm-top">
+      <h2 id="adm-h">Admin</h2>
+      <div class="tabs scroll" role="tablist" id="tabs"></div>
+    </div>
+    <div class="adm-body" id="adm-body"></div>
+    <div class="adm-bar">
+      <span id="adm-msg" role="status"></span>
+      <button type="button" class="ghost" id="adm-logout">Log out</button>
+      <button type="button" class="ghost" id="adm-cancel">Close</button>
+      <button type="button" class="save" id="adm-save">Save and update site</button>
+    </div>
+  </div>
+</div>
+
+<script src="vendor/supabase.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

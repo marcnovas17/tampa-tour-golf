@@ -1,0 +1,339 @@
+(() => {
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const url = s => /^https:\/\//i.test(String(s || "")) ? String(s) : "";
+const pad = n => String(n).padStart(2, "0");
+const now = new Date(), today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+const dt = s => { const [y, m, d] = String(s).split("-").map(Number); return new Date(y, (m || 1) - 1, d || 1); };
+const words = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"];
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+};
+
+const C = window.TT_CONFIG || {};
+const sb = (C.supabaseUrl && C.supabaseAnonKey && window.supabase) ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey) : null;
+
+let D = null, signups = [], isAdmin = false;
+const fieldList = () => { const l = (D.event.inList || []).filter(Boolean); return l.length ? l : D.roster.map(x => x[0]); };
+const myKey = () => `tt-spot-${D.event.date}`;
+const mine = () => store.get(myKey());
+
+async function loadData() {
+  if (sb) {
+    const { data, error } = await sb.from("site_data").select("data").eq("id", 1).maybeSingle();
+    if (!error && data && data.data) return data.data;
+  }
+  const r = await fetch("data.json", { cache: "no-store" });
+  return r.json();
+}
+async function loadSignups() {
+  if (!sb || !D) { signups = []; return; }
+  const { data, error } = await sb.from("signups").select("id,group_idx,slot_idx,name").eq("event_id", D.event.date);
+  if (!error) {
+    signups = data || [];
+    const m = mine();
+    if (m && !signups.some(s => s.name === m.name)) store.del(myKey()); // removed by organizer
+  }
+}
+
+/* ---------- public page ---------- */
+function render() {
+  const E = D.event, ok = /^\d{4}-\d{2}-\d{2}$/.test(E.date || "");
+  const longDate = ok ? dt(E.date).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" }) : "Date to be announced";
+  const days = ok ? Math.round((dt(E.date) - dt(today)) / 864e5) : -1;
+  const course = E.course || "Course to be picked";
+  const sl = (E.shortlist || []).filter(Boolean);
+  const total = E.groups.length * 4, inList = (E.inList || []).filter(Boolean);
+  const sq = url(E.squabbit), code = E.code ? ` (invite code ${esc(E.code)})` : "";
+  const me = mine();
+  $("hero-sub").textContent = `Our golf group's tournaments around Tampa Bay. ${D.roster.length} players chasing the ${D.league.format || "season title"}. Pick your tee time, follow the scores live, see who's leading.`;
+  $("next").innerHTML = days >= 0
+    ? `<small>Next event · ${esc(E.name)}</small><strong>${longDate}</strong><span>${E.course ? esc(E.course) : sl.length ? `Course to be picked: ${esc(sl.join(", "))} are on the shortlist.` : "Course to be picked."}</span><div class="count"><div><b>${days}</b><i>${days === 1 ? "day" : "days"} to go</i></div><div><b>${signups.length}/${total}</b><i>tee spots picked</i></div></div><a href="#teesheet">${me ? "See your tee time" : "Pick your tee time"}</a>${sq ? `<a href="${esc(sq)}" target="_blank" rel="noopener" style="background:var(--green);color:#fff">Join in Squabbit</a>` : ""}`
+    : `<small>Next event</small><strong>Coming soon</strong><span>The next date goes out in the group chat.</span>`;
+  $("ev-lead").textContent = days >= 0 ? `${E.name} on ${longDate}. ${E.field || ""}` : "The next event will be posted here soon.";
+  $("ev-facts").innerHTML = `<div class="fact"><span>Date</span><b>${longDate}</b></div>
+<div class="fact"><span>Course</span><div><b>${esc(course)}</b>${!E.course && sl.length ? `<div class="short">${sl.map(c => `<span>${esc(c)}</span>`).join("")}</div>` : ""}</div></div>
+<div class="fact"><span>Tee times</span><b>${esc(E.teeNote || "See the tee sheet")}</b></div>
+<div class="fact"><span>Field</span><b>${E.groups.length} foursome${E.groups.length === 1 ? "" : "s"}, up to ${total} players</b></div>
+${inList.length ? `<div class="fact"><span>Who's in</span><div><b>${inList.length} confirmed</b><br>${esc(inList.join(", "))}</div></div>` : ""}
+<div class="fact"><span>Scoring</span><div><b>Live in Squabbit</b>${sq ? `<br><a href="${esc(sq)}" target="_blank" rel="noopener">Join the event in Squabbit</a>${code}` : ""}</div></div>`;
+
+  const canJoin = !!sb && days >= 0 && !me;
+  $("groups").innerHTML = E.groups.map((g, gi) => {
+    const n = signups.filter(s => s.group_idx === gi).length;
+    const slots = [0, 1, 2, 3].map(si => {
+      const s = signups.find(x => x.group_idx === gi && x.slot_idx === si);
+      if (s) {
+        const isMe = me && me.name === s.name;
+        return `<div class="slot"><span class="ball on"></span><span class="n">${esc(s.name)}${isMe ? '<span class="you">You</span>' : ""}</span>${isMe ? `<button type="button" class="leave-btn" data-leave="1">Leave</button>` : ""}</div>`;
+      }
+      return `<div class="slot"><span class="ball"></span><span class="n open">Open</span>${canJoin ? `<button type="button" class="join-btn" data-g="${gi}" data-s="${si}">Join</button>` : ""}</div>`;
+    }).join("");
+    return `<div class="grp${g.maybe ? " maybe" : ""}"><h3>${esc(g.label)}<small>${n}/4${g.maybe ? " · if we fill it" : ""}</small></h3><div class="tt">${g.time ? esc(g.time) : "Tee time TBD"}</div>${slots}</div>`;
+  }).join("");
+  $("tee-sub").textContent = !sb ? "Tee time picks open soon." : days < 0 ? "Tee times for the next event will show here." : me ? `You're in, ${me.name}. Tap Leave if you need to switch groups.` : "Tap Join on an open spot to pick your tee time and group.";
+
+  $("live-1").innerHTML = `Get the Squabbit app and join the event with the button here${code}.`;
+  $("board-body").innerHTML = sq ? `<a class="go" href="${esc(sq)}" target="_blank" rel="noopener">Open the event in Squabbit</a><span class="note" style="color:#b9d3c2;display:block">Join before tee off. The leaderboard is in the event on tournament day.</span>` : `<span class="off">The Squabbit link goes up here before the event.</span>`;
+  const lg = url(D.league.url), lcode = D.league.code ? ` (invite code ${esc(D.league.code)})` : "";
+  $("join-1").innerHTML = `Ask a member to add you to the Tampa Tour group chat, and join the league in Squabbit${lg ? `: <a href="${esc(lg)}" target="_blank" rel="noopener">Tampa Tour league</a>` : ""}${lcode}.`;
+  $("join-3").innerHTML = `Join the event in Squabbit${code} before tee off.`;
+  $("lg1").hidden = !lg; if (lg) $("lg1").href = lg;
+
+  // standings
+  const S = [...D.standings].sort((a, b) => b[1] - a[1]);
+  const ranked = S.filter(x => x[1] > 0), zero = S.filter(x => !(x[1] > 0));
+  const posOf = v => { const i = S.findIndex(y => y[1] === v); return (S.filter(y => y[1] === v).length > 1 ? "T" : "") + (i + 1); };
+  $("st-h").textContent = ranked.length ? `${ranked[0][0]} leads the ${D.league.format ? D.league.format.replace(/^Individual /, "") : "standings"}` : "Standings";
+  if (ranked.length > 1) {
+    const top = ranked[0][1], tiedTop = ranked.filter(x => x[1] === top);
+    if (tiedTop.length > 1) $("st-p").textContent = `${tiedTop.map(x => x[0]).join(" and ")} are tied on ${top} points.`;
+    else { const sec = ranked.filter(x => x[1] === ranked[1][1]); $("st-p").textContent = `${top} points, ${top - ranked[1][1]} clear of ${sec.map(x => x[0]).join(" and ")}${sec.length > 1 ? `, tied for second on ${ranked[1][1]}` : ""}.`; }
+  } else $("st-p").textContent = "";
+  const max = ranked[0]?.[1] || 1;
+  $("rows").innerHTML = ranked.map(x => `<div class="row"><span class="pos">${posOf(x[1])}</span><span class="nm">${esc(x[0])}</span><div class="bar"><i style="width:${x[1] / max * 100}%"></i></div><span class="pts">${esc(x[1])}</span></div>`).join("");
+  $("st-zero").textContent = zero.length ? `T${ranked.length + 1} on 0 points: ${zero.map(x => x[0]).join(", ")}.` : "";
+  $("st-note").textContent = D.league.note || "";
+
+  // results
+  const R = D.results;
+  $("res-lead").textContent = R.length ? `${words[R.length] || R.length} event${R.length === 1 ? "" : "s"} so far this season. Scores are to par, one round each.` : "Results will be posted here after each event.";
+  $("res").innerHTML = R.map(r => {
+    const meta = [r.fmt, r.n ? r.n + " players" : "", r.course].filter(Boolean).map(esc).join(" · ");
+    const first = r.rows.find(x => x[0]);
+    const win = first ? (r.teams ? `Team ${esc(first[1])}, ${esc(first[2])}` : `${esc(first[1])}, ${esc(first[2])}`) : "Coming soon";
+    const body = r.rows.map((x, i) => r.teams
+      ? (x[0] ? `<li class="lb-team${i ? "" : " w"}"><span>${esc(x[0])}</span><span>Team ${esc(x[1])}</span><span>${esc(x[2])}</span></li>` : `<li class="lb-sub"><span></span><span>${esc(x[1])}</span><span>${esc(x[2])}</span></li>`)
+      : `<li${i ? "" : ' class="w"'}><span>${esc(x[0])}</span><span>${esc(x[1])}</span><span>${esc(x[2])}</span></li>`).join("");
+    return `<div><small>${esc(r.date || "Date to be added")}</small><b>${esc(r.t)}</b>${meta}<span class="champ">Winner: ${win}</span>${body ? `<ol class="lb">${body}</ol>` : ""}${r.more ? `<span class="note" style="display:block;margin-top:8px">${esc(r.more)}</span>` : ""}</div>`;
+  }).join("");
+
+  // roster
+  const RO = [...D.roster].sort((a, b) => a[1] - b[1]);
+  $("rost-lead").textContent = `All ${RO.length} players, by handicap index.`;
+  $("rost").innerHTML = RO.map(x => `<div class="rp"><b>${esc(x[0])}</b><div class="hb"><i style="width:${Math.min(100, Math.max(0, x[1]) / 40 * 100)}%"></i></div><span>${Number(x[1]).toFixed(1)}</span></div>`).join("");
+}
+
+/* ---------- picking a spot ---------- */
+let pickAt = null;
+const teeMsg = m => { $("tee-status").textContent = m || ""; };
+$("groups").addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b || !sb) return;
+  if (b.dataset.g) {
+    pickAt = { g: +b.dataset.g, s: +b.dataset.s };
+    const g = D.event.groups[pickAt.g];
+    $("pick-where").textContent = `${g.label}${g.time ? `, ${g.time}` : ""}`;
+    const taken = new Set(signups.map(x => x.name));
+    const names = fieldList().filter(n => !taken.has(n)).sort((a, b) => a.localeCompare(b));
+    const last = store.get("tt-name");
+    $("pick-name").innerHTML = `<option value="">Choose your name</option>` + names.map(n => `<option${n === last ? " selected" : ""}>${esc(n)}</option>`).join("");
+    $("pick-code").value = store.get("tt-code") || "";
+    $("pick-err").textContent = "";
+    $("pick-go").disabled = false;
+    $("pick").showModal();
+  } else if (b.dataset.leave) {
+    const m = mine(); if (!m) return;
+    b.disabled = true; teeMsg("Leaving…");
+    const { data, error } = await sb.rpc("drop_spot", { p_token: m.token });
+    if (error) { b.disabled = false; teeMsg("Couldn't leave that spot. Try again, or ask in the group chat."); return; }
+    store.del(myKey());
+    teeMsg(data ? "You left your spot. Pick another any time." : "That spot was already cleared.");
+    await loadSignups(); render();
+  }
+});
+$("pick-cancel").addEventListener("click", () => $("pick").close());
+$("pick-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const name = $("pick-name").value, code = $("pick-code").value.trim();
+  if (!name) { $("pick-err").textContent = "Choose your name."; return; }
+  $("pick-go").disabled = true; $("pick-err").textContent = "";
+  const { data, error } = await sb.rpc("claim_spot", { p_code: code, p_event: D.event.date, p_group: pickAt.g, p_slot: pickAt.s, p_name: name });
+  if (error) {
+    $("pick-go").disabled = false;
+    const m = String(error.message || "");
+    $("pick-err").textContent =
+      m.includes("wrong_code") ? "That group code isn't right. Check the group chat." :
+      m.includes("taken") ? "Someone just took that spot. Close this and pick another." :
+      m.includes("already_in") ? "You already have a spot for this event. Leave it first to switch." :
+      m.includes("not_in_field") ? "You're not on the list for this event. Ask in the group chat." :
+      m.includes("wrong_event") ? "The event just changed. Reload the page and try again." :
+      "Couldn't save your pick. Check your connection and try again.";
+    if (m.includes("taken")) { await loadSignups(); render(); }
+    return;
+  }
+  store.set(myKey(), { token: data, name });
+  store.set("tt-name", name); store.set("tt-code", code);
+  $("pick").close();
+  teeMsg(`You're in, ${name}. See you on the tee.`);
+  await loadSignups(); render();
+});
+
+/* ---------- organizer login ---------- */
+$("loginlink").addEventListener("click", () => {
+  if (!sb) { alertBox("The organizer login works once the site is connected to its database."); return; }
+  if (isAdmin) { openAdmin(); return; }
+  $("login-err").textContent = ""; $("login-go").disabled = false; $("login").showModal();
+});
+$("login-cancel").addEventListener("click", () => $("login").close());
+$("login-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("login-go").disabled = true; $("login-err").textContent = "";
+  const { error } = await sb.auth.signInWithPassword({ email: $("login-email").value.trim(), password: $("login-pass").value });
+  if (error) { $("login-go").disabled = false; $("login-err").textContent = "That email and password didn't work."; return; }
+  const { data: okAdmin } = await sb.rpc("claim_first_admin");
+  if (!okAdmin) { await sb.auth.signOut(); $("login-go").disabled = false; $("login-err").textContent = "This account isn't an organizer for this site."; return; }
+  $("login-pass").value = "";
+  $("login").close();
+  setAdmin(true); openAdmin();
+});
+function alertBox(m) { teeMsg(m); location.hash = "#teesheet"; }
+function setAdmin(v) { isAdmin = v; $("admbtn").hidden = !v; $("loginlink").textContent = v ? "Open admin" : "Organizer login"; }
+$("admbtn").addEventListener("click", () => openAdmin());
+
+/* ---------- admin ---------- */
+let draft = null, tab = "event", dirty = false, banned = null, bannedOrig = [], groupCode = null, codeOrig = null;
+const TABS = [["event", "Next event"], ["tee", "Tee times"], ["standings", "Standings"], ["results", "Past events"], ["roster", "Roster"], ["banned", "Banned"], ["settings", "Group code"]];
+const lines = s => String(s).split("\n").map(l => l.trim()).filter(Boolean);
+const csv = l => l.split(",").map(x => x.trim());
+const fld = (id, label, val, type = "text", extra = "") => `<label class="f"><span>${label}</span><input id="${id}" type="${type}" value="${esc(val)}" ${extra}></label>`;
+const msg = m => { $("adm-msg").textContent = m; };
+
+function readForm() {
+  if (!draft) return; const E = draft.event; const v = id => $(id)?.value;
+  if (tab === "event" && $("a-name")) { E.name = v("a-name").trim(); E.date = v("a-date"); E.course = v("a-course").trim(); E.shortlist = csv(v("a-short")).filter(Boolean); E.field = v("a-field").trim(); E.teeNote = v("a-teenote").trim(); E.squabbit = v("a-sq").trim(); E.code = v("a-code").trim(); E.inList = csv(v("a-in")).filter(Boolean); }
+  if (tab === "tee" && $("a-g0-label")) E.groups.forEach((g, gi) => { g.label = v(`a-g${gi}-label`).trim() || `Foursome ${gi + 1}`; g.time = v(`a-g${gi}-time`).trim(); g.maybe = $(`a-g${gi}-maybe`).checked; });
+  if (tab === "standings" && $("a-st")) { draft.standings = lines(v("a-st")).map(l => { const c = csv(l); const n = Number(c.at(-1)); return [c.slice(0, -1).join(", ") || c[0], isNaN(n) ? 0 : n]; }).filter(x => x[0]); draft.league.format = v("a-lfmt").trim(); draft.league.note = v("a-lnote").trim(); draft.league.url = v("a-lurl").trim(); draft.league.code = v("a-lcode").trim(); }
+  if (tab === "results" && $("res-ed")) draft.results = draft.results.map((r, i) => {
+    const teams = $(`a-r${i}-teams`).checked;
+    const rows = lines(v(`a-r${i}-rows`)).map(l => { if (teams && /^-/.test(l)) { const c = csv(l.replace(/^-\s*/, "")); return ["", c.slice(0, -1).join(", ") || c[0], c.length > 1 ? c.at(-1) : ""]; } const c = csv(l); return c.length >= 3 ? [c[0], c.slice(1, -1).join(", "), c.at(-1)] : ["", c[0], c[1] || ""]; });
+    return { t: v(`a-r${i}-t`).trim() || "Event", date: v(`a-r${i}-date`).trim(), fmt: v(`a-r${i}-fmt`).trim(), course: v(`a-r${i}-course`).trim(), n: Number(v(`a-r${i}-n`)) || 0, more: v(`a-r${i}-more`).trim(), teams, rows };
+  });
+  if (tab === "roster" && $("a-ro")) draft.roster = lines(v("a-ro")).map(l => { const c = csv(l); const n = Number(c.at(-1)); return [c.slice(0, -1).join(", ") || c[0], isNaN(n) ? 0 : n]; }).filter(x => x[0]);
+  if (tab === "settings" && $("a-gc")) groupCode = v("a-gc").trim();
+}
+const rowsText = r => r.rows.map(x => r.teams && !x[0] ? `- ${x[1]}, ${x[2]}` : `${x[0]}, ${x[1]}, ${x[2]}`).join("\n");
+
+function drawAdmin() {
+  $("tabs").innerHTML = TABS.map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === tab}" data-tab="${k}">${l}</button>`).join("");
+  const E = draft.event, b = $("adm-body");
+  if (tab === "event") b.innerHTML = `<p class="hint">Change the date when the next event is set; the tee sheet starts fresh for each new date. Leave Course empty to show the shortlist.</p><div class="fg">
+ ${fld("a-name", "Event name", E.name)}${fld("a-date", "Date", E.date, "date")}${fld("a-course", "Course (once picked)", E.course)}${fld("a-short", "Shortlist, comma separated", (E.shortlist || []).join(", "))}
+ ${fld("a-teenote", "Tee times line", E.teeNote)}${fld("a-field", "Field note", E.field)}${fld("a-sq", "Squabbit event link", E.squabbit, "url", 'inputmode="url"')}${fld("a-code", "Squabbit event invite code", E.code)}</div>
+ <label class="f"><span>Who's in, comma separated. Only these players can pick a tee time. Leave empty to let anyone on the roster pick.</span><textarea id="a-in" rows="3">${esc((E.inList || []).join(", "))}</textarea></label>`;
+  if (tab === "tee") {
+    const names = fieldList().filter(n => !signups.some(s => s.name === n)).sort((a, c) => a.localeCompare(c));
+    b.innerHTML = `<p class="hint">Players pick their own spots on the site. Changes to players here happen right away; names and times are saved with the Save button.</p><div class="tg">${E.groups.map((g, gi) => {
+      const rows = [0, 1, 2, 3].map(si => { const s = signups.find(x => x.group_idx === gi && x.slot_idx === si); return `<div class="slotrow">${s ? `<b>${esc(s.name)}</b><button type="button" class="ghost sm" data-rm="${s.id}">Remove</button>` : `<span class="open">Open</span>`}</div>`; }).join("");
+      const full = signups.filter(s => s.group_idx === gi).length >= 4;
+      return `<fieldset class="card"><legend>${esc(g.label)}</legend>${fld(`a-g${gi}-label`, "Name", g.label)}${fld(`a-g${gi}-time`, "Tee time", g.time, "text", 'placeholder="e.g. 8:10 am"')}
+ <label class="chk"><input type="checkbox" id="a-g${gi}-maybe" ${g.maybe ? "checked" : ""}> Only if we fill it</label><div class="gs">${rows}</div>
+ ${full ? "" : `<div class="fg"><label class="f"><span>Add a player</span><select id="a-add-${gi}"><option value="">Choose</option>${names.map(n => `<option>${esc(n)}</option>`).join("")}</select></label></div><button type="button" class="ghost sm" data-addp="${gi}">Add to ${esc(g.label)}</button>`}</fieldset>`;
+    }).join("")}</div><div class="row-btns"><button type="button" class="ghost" id="a-addg">Add a foursome</button>${E.groups.length > 1 ? `<button type="button" class="ghost" id="a-delg">Remove the last foursome</button>` : ""}</div>`;
+  }
+  if (tab === "standings") b.innerHTML = `<div class="fg">${fld("a-lfmt", "Season format", draft.league.format)}${fld("a-lnote", "Note under the table", draft.league.note)}${fld("a-lurl", "Squabbit league link", draft.league.url, "url", 'inputmode="url"')}${fld("a-lcode", "League invite code", draft.league.code)}</div>
+ <label class="f"><span>Points, one player per line: <i>Name, points</i>. Order doesn't matter; the site sorts it.</span><textarea id="a-st" rows="14">${esc(draft.standings.map(x => `${x[0]}, ${x[1]}`).join("\n"))}</textarea></label>`;
+  if (tab === "results") b.innerHTML = `<p class="hint">One line per finisher: <i>Position, Name, Score</i>, like <i>T5, Marc Novas, +14</i>. For team events tick Team event, write each team as <i>1, South, -15</i> and its players under it starting with a dash: <i>- Alex Pearson, +2</i>.</p><button type="button" class="ghost" id="a-addr">Add an event</button><div id="res-ed">${draft.results.map((r, i) => `<fieldset class="card"><legend>${esc(r.t)}</legend><div class="fg">
+ ${fld(`a-r${i}-t`, "Event name", r.t)}${fld(`a-r${i}-date`, "Date", r.date, "text", 'placeholder="e.g. August 29, 2026"')}${fld(`a-r${i}-fmt`, "Format", r.fmt)}${fld(`a-r${i}-course`, "Course", r.course)}${fld(`a-r${i}-n`, "Players (optional)", r.n || "", "number", 'inputmode="numeric" min="0"')}${fld(`a-r${i}-more`, "Note (optional)", r.more)}</div>
+ <label class="chk"><input type="checkbox" id="a-r${i}-teams" ${r.teams ? "checked" : ""}> Team event</label>
+ <label class="f"><span>Leaderboard</span><textarea id="a-r${i}-rows" rows="8">${esc(rowsText(r))}</textarea></label>
+ <div class="row-btns"><button type="button" class="ghost sm" data-up="${i}" ${i ? "" : "disabled"}>Move earlier</button><button type="button" class="ghost sm" data-delr="${i}">Delete event</button></div></fieldset>`).join("")}</div>`;
+  if (tab === "roster") b.innerHTML = `<label class="f"><span>One player per line: <i>Name, handicap</i>. The site sorts by handicap.</span><textarea id="a-ro" rows="22">${esc(draft.roster.map(x => `${x[0]}, ${Number(x[1]).toFixed(1)}`).join("\n"))}</textarea></label>`;
+  if (tab === "banned") {
+    const opts = draft.roster.map(x => x[0]).sort((a, c) => a.localeCompare(c));
+    b.innerHTML = `<p class="hint">Only organizers can see this list. Banning a player takes them off the roster, standings, Who's in and the tee sheet, and stops them picking a tee time.</p>` +
+      (banned === null ? `<p class="hint">Loading the banned list…</p>` :
+        `<fieldset class="card"><legend>Ban a player</legend><div class="fg"><label class="f"><span>Player</span><select id="a-bn">${opts.map(n => `<option>${esc(n)}</option>`).join("")}</select></label>${fld("a-br", "Reason (optional, organizers only)", "")}</div><button type="button" class="ghost" id="a-ban">Ban player</button></fieldset>
+  <div class="blist">${banned.length ? banned.map((x, i) => `<div class="bi"><div><b>${esc(x.name)}</b><span>Banned ${esc(x.banned_on || "")}${x.reason ? ` · ${esc(x.reason)}` : ""}</span></div><button type="button" class="ghost sm" data-unban="${i}">Unban</button></div>`).join("") : `<p class="hint">Nobody is banned.</p>`}</div>`);
+  }
+  if (tab === "settings") b.innerHTML = `<p class="hint">Players type this code when they pick a tee time, so only your group can sign up. Post it in the group chat, not on the site. Leave it empty to let anyone with the link pick (not recommended).</p>${groupCode === null ? `<p class="hint">Loading…</p>` : fld("a-gc", "Group code", groupCode, "text", 'autocomplete="off" autocapitalize="off"')}`;
+}
+
+async function openAdmin() {
+  draft = structuredClone(D); dirty = false; tab = "event";
+  $("adm").hidden = false; document.body.style.overflow = "hidden"; drawAdmin(); msg("");
+  const [{ data: bn }, { data: st }] = await Promise.all([sb.from("banned").select("*").order("name"), sb.from("settings").select("value").eq("key", "group_code").maybeSingle()]);
+  banned = (bn || []).map(x => ({ ...x })); bannedOrig = banned.map(x => x.name);
+  groupCode = st?.value || ""; codeOrig = groupCode;
+  if (tab === "banned" || tab === "settings") drawAdmin();
+}
+let closeArmed = false;
+function closeAdmin() {
+  if (dirty && !closeArmed) { closeArmed = true; msg("You have unsaved edits. Tap Close again to discard them."); setTimeout(() => closeArmed = false, 4000); return; }
+  $("adm").hidden = true; document.body.style.overflow = ""; draft = null; dirty = false;
+}
+$("adm").addEventListener("input", () => { dirty = true; });
+$("adm").addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.tab) { readForm(); tab = b.dataset.tab; drawAdmin(); $("adm-body").scrollTop = 0; return; }
+  if (b.id === "a-addg") { readForm(); draft.event.groups.push({ label: `Foursome ${draft.event.groups.length + 1}`, time: "", maybe: false }); dirty = true; drawAdmin(); return; }
+  if (b.id === "a-delg") { readForm(); const gi = draft.event.groups.length - 1; if (signups.some(s => s.group_idx === gi)) { msg("Remove the players from the last foursome first."); return; } draft.event.groups.pop(); dirty = true; drawAdmin(); return; }
+  if (b.dataset.rm) { b.disabled = true; const { error } = await sb.from("signups").delete().eq("id", +b.dataset.rm); if (error) { msg("Couldn't remove that player."); b.disabled = false; return; } readForm(); await loadSignups(); render(); drawAdmin(); msg("Player removed."); return; }
+  if (b.dataset.addp) {
+    const gi = +b.dataset.addp, name = $(`a-add-${gi}`).value; if (!name) return;
+    const si = [0, 1, 2, 3].find(i => !signups.some(s => s.group_idx === gi && s.slot_idx === i));
+    readForm(); b.disabled = true;
+    const { error } = await sb.from("signups").insert({ event_id: D.event.date, group_idx: gi, slot_idx: si, name });
+    if (error) { msg("Couldn't add that player. They may already have a spot."); b.disabled = false; return; }
+    await loadSignups(); render(); drawAdmin(); msg(`${name} added.`); return;
+  }
+  if (b.id === "a-addr") { readForm(); draft.results.push({ t: "New event", date: "", fmt: "Stroke play", course: "", n: 0, more: "", teams: false, rows: [] }); dirty = true; drawAdmin(); $("res-ed").lastElementChild?.scrollIntoView({ block: "start" }); return; }
+  if (b.dataset.delr) { readForm(); if (b.dataset.armed) { draft.results.splice(+b.dataset.delr, 1); dirty = true; drawAdmin(); } else { b.dataset.armed = 1; b.textContent = "Tap again to delete"; } return; }
+  if (b.dataset.up) { readForm(); const i = +b.dataset.up; [draft.results[i - 1], draft.results[i]] = [draft.results[i], draft.results[i - 1]]; dirty = true; drawAdmin(); return; }
+  if (b.id === "a-ban" && banned) {
+    readForm(); const n = $("a-bn").value; if (!n) return;
+    const ro = draft.roster.find(x => x[0] === n), st = draft.standings.find(x => x[0] === n);
+    draft.roster = draft.roster.filter(x => x[0] !== n); draft.standings = draft.standings.filter(x => x[0] !== n);
+    draft.event.inList = (draft.event.inList || []).filter(x => x !== n);
+    banned.push({ name: n, hcp: ro ? ro[1] : null, pts: st ? st[1] : 0, reason: $("a-br").value.trim(), banned_on: today });
+    dirty = true; drawAdmin(); msg(`${n} will be banned when you save.`); return;
+  }
+  if (b.dataset.unban && banned) { const x = banned.splice(+b.dataset.unban, 1)[0]; if (x) { if (x.hcp != null) draft.roster.push([x.name, Number(x.hcp)]); draft.standings.push([x.name, Number(x.pts) || 0]); msg(`${x.name} will be unbanned when you save.`); } dirty = true; drawAdmin(); return; }
+});
+$("adm-cancel").addEventListener("click", closeAdmin);
+$("adm-logout").addEventListener("click", async () => { await sb.auth.signOut(); setAdmin(false); dirty = false; closeAdmin(); });
+addEventListener("keydown", e => { if (e.key === "Escape" && !$("adm").hidden) closeAdmin(); });
+
+$("adm-save").addEventListener("click", async () => {
+  readForm();
+  const b = $("adm-save"); b.disabled = true; msg("Saving…");
+  try {
+    if (banned) {
+      const names = banned.map(x => x.name);
+      const gone = bannedOrig.filter(n => !names.includes(n));
+      if (gone.length) { const { error } = await sb.from("banned").delete().in("name", gone); if (error) throw error; }
+      if (banned.length) { const { error } = await sb.from("banned").upsert(banned.map(x => ({ name: x.name, hcp: x.hcp, pts: x.pts, reason: x.reason || "", banned_on: x.banned_on || today }))); if (error) throw error; }
+      bannedOrig = names;
+    }
+    if (groupCode !== null && groupCode !== codeOrig) { const { error } = await sb.from("settings").upsert({ key: "group_code", value: groupCode }); if (error) throw error; codeOrig = groupCode; }
+    const { error } = await sb.from("site_data").update({ data: draft, updated_at: new Date().toISOString() }).eq("id", 1);
+    if (error) throw error;
+    D = structuredClone(draft); dirty = false;
+    // clear tee spots of anyone no longer allowed in this event
+    const allowed = new Set(fieldList()), bannedSet = new Set((banned || []).map(x => x.name));
+    const drop = signups.filter(s => !allowed.has(s.name) || bannedSet.has(s.name)).map(s => s.id);
+    if (drop.length) await sb.from("signups").delete().in("id", drop);
+    await loadSignups(); render();
+    msg("Saved. The site is updated for everyone.");
+  } catch (err) {
+    msg("Couldn't save. Check your connection and try again. If it keeps failing, log out and back in.");
+  }
+  b.disabled = false;
+});
+
+/* ---------- start ---------- */
+(async () => {
+  try { D = await loadData(); } catch (e) { $("ev-lead").textContent = "The site couldn't load. Refresh to try again."; return; }
+  await loadSignups(); render();
+  if (!sb) return;
+  sb.channel("tt-live")
+    .on("postgres_changes", { event: "*", schema: "public", table: "signups" }, async () => { await loadSignups(); render(); if (!$("adm").hidden && tab === "tee") { readForm(); drawAdmin(); } })
+    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "site_data" }, async () => { if (!$("adm").hidden) return; D = await loadData(); await loadSignups(); render(); })
+    .subscribe();
+  document.addEventListener("visibilitychange", async () => { if (document.visibilityState === "visible" && $("adm").hidden) { D = await loadData(); await loadSignups(); render(); } });
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) { const { data: ok } = await sb.rpc("is_admin"); setAdmin(!!ok); }
+})();
+})();
