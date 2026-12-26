@@ -163,6 +163,9 @@ function ranked(rows, key) {
 function renderBoard(days) {
   const E = D.event, key = lbNet ? "netToPar" : "toPar", rows = ranked(board(E, scores), key), P = PARS(E);
   $("lb-gross").setAttribute("aria-pressed", String(!lbNet)); $("lb-net").setAttribute("aria-pressed", String(lbNet));
+  { const live = $("live"), ev = $("event"), on = rows.length > 0; live.classList.toggle("is-live", on); $("live-h").textContent = on ? `${E.name || "Event"}: live` : "Live scoring";
+    if (on && live.nextElementSibling !== ev) ev.parentNode.insertBefore(live, ev);
+    if (!on && ev.nextElementSibling !== live) ev.parentNode.insertBefore(live, ev.nextElementSibling); }
   if (!rows.length) {
     $("lb-body").innerHTML = `<p class="off">${days > 0 ? `Scores show up here live on tournament day, ${dt(E.date).toLocaleDateString("en-US", { month: "long", day: "numeric" })}.` : days === 0 ? "No scores yet. They show up here as each foursome enters them." : "Scores for the next event show up here on the day."}</p>${days > 0 && sb ? `<button type="button" class="ghost sm" id="sc-try" style="background:transparent;color:#fff;border-color:#2b5a40">Try the scorecard (practice, nothing saves)</button>` : ""}`;
     return;
@@ -328,25 +331,29 @@ function strokeTable(names, teeName) {
   const H = [...Array(18)].map((_, i) => i + 1);
   return `<div class="stk-wrap"><h3>Where you get strokes</h3><p class="hint">Full course handicap from the ${esc(teeName || "default")} tees. A dot means a stroke on that hole.</p><div class="sc-cardwrap"><table class="stk-tab"><thead><tr><th>Hole</th>${H.map(i => `<th>${i}</th>`).join("")}</tr><tr class="si"><th>Hcp</th>${S.map(x => `<td>${x}</td>`).join("")}</tr><tr class="si"><th>Par</th>${P.map(x => `<td>${x}</td>`).join("")}</tr></thead><tbody>${names.map(n => { const h = hcpOf(n, teeName); return `<tr><th>${esc(n.split(" ")[0])} <small>CH ${h}</small></th>${H.map(i => { const k = getsOn(h, S[i - 1]); return `<td>${k > 0 ? "•".repeat(Math.min(k, 3)) : k < 0 ? "+" : ""}</td>`; }).join("")}</tr>`; }).join("")}</tbody></table></div></div>`;
 }
+let testNet = true;
 function renderTest() {
   const el = $("test-body"), E = D.event, P = PARS(E), tee = store.get("tt-test-tee") || (TEES(E)[0] || {}).name || "";
   const sc = store.get("tt-test-scores") || {};
   const list = Object.entries(sc).filter(([, v]) => v).map(([k, v]) => ({ name: k.slice(0, k.lastIndexOf("|")), hole: +k.slice(k.lastIndexOf("|") + 1), strokes: v, tee }));
-  const rows = ranked(board(E, list), "netToPar");
+  const key = testNet ? "netToPar" : "toPar", rows = ranked(board(E, list), key);
+  const lb = rows.length ? `<div class="board test-board"><div class="board-top"><div><span class="dot"></span><b>Leaderboard</b></div><div class="seg" role="group" aria-label="Score type"><button type="button" data-tnet="0" aria-pressed="${!testNet}">Gross</button><button type="button" data-tnet="1" aria-pressed="${testNet}">Net</button></div></div>
+    <ol class="lbl">${rows.map(x => `<li><div class="lbr"><span class="p">${esc(x.pos)}</span><span class="n">${esc(x.name)}</span><span class="t">${x.thru === 18 ? "F" : "Thru " + x.thru}</span><span class="s${x[key] < 0 ? " u" : ""}">${par(x[key])}<small>${testNet ? "Gross " + par(x.toPar) : "Net " + par(x.netToPar)}</small></span></div></li>`).join("")}</ol></div>` : "";
   el.innerHTML = `<a class="crumb" href="#/events">‹ Events</a>
   <div class="test-flag">Test event · practice only. Scores stay on your phone. Nothing goes to the real leaderboard, results or standings.</div>
   <h2>${esc(TEST.name)}</h2><p class="lead">Pretend it's tournament day at ${esc(TEST.course)}. Open a foursome, tap Start test round, and enter scores the way you would on the course.</p>
+  ${lb}
   <div class="gfacts"><div><span>Course</span><b>${esc(TEST.course)}</b></div><div><span>Date</span><b>${new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}</b></div><div><span>Par</span><b>${P.reduce((a, b) => a + b, 0)}</b></div></div>
   ${TEST.groups.map((g, gi) => `<div class="test-grp"><div class="ghead"><div><h3>${esc(g.label)}</h3><p class="lead">${esc(g.time)}</p></div></div>
     <div class="gplayers">${g.players.map(n => { const r = rows.find(x => x.name === n); return `<div class="gp"><span class="ball on"></span><span class="n">${esc(n)}<small>Course handicap ${hcpOf(n, tee)}</small></span>${r && r.thru ? `<span class="gs"><b${r.netToPar < 0 ? ' class="u"' : ""}>${par(r.netToPar)}</b><small>Net · ${r.thru === 18 ? "F" : "Thru " + r.thru}</small></span>` : ""}</div>`; }).join("")}</div>
     <button type="button" class="start" data-test="${gi}">${g.players.some(n => rows.find(x => x.name === n)) ? "Continue test round" : "Start test round"}</button></div>`).join("")}
-  ${rows.length ? `<h3>Test leaderboard (net)</h3><ol class="test-lb">${rows.map(x => `<li><span>${esc(x.pos)}</span><b>${esc(x.name)}</b><span>Net ${par(x.netToPar)}</span><small>Gross ${par(x.toPar)} · ${x.thru === 18 ? "F" : "Thru " + x.thru}</small></li>`).join("")}</ol>` : ""}
   <button type="button" class="ghost" data-testreset="1">Clear test scores</button>`;
   return TEST.name;
 }
 $("test-body").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.test) openScorer(true, +b.dataset.test);
+  if (b.dataset.tnet) { testNet = b.dataset.tnet === "1"; renderTest(); }
   if (b.dataset.testreset && confirm("Clear all test scores on this phone?")) { store.set("tt-test-scores", {}); renderTest(); }
 });
 

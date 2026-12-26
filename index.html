@@ -23,7 +23,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=16">
+<link rel="stylesheet" href="styles.css?v=22">
 </head>
 <body>
 
@@ -107,7 +107,8 @@
 <section id="live" class="live band" data-view="event">
   <div class="wrap">
     <div>
-      <h2>Live scoring</h2>
+      <a class="crumb live-crumb" href="#/events">‹ Events</a>
+      <h2 id="live-h">Live scoring</h2>
       <p class="lead">Scores go in right here on tournament day, and the leaderboard updates for everyone as they come in.</p>
       <ol class="steps">
         <li>One player in each foursome taps <b>Enter scores</b>, picks their group and types the group code from the chat.</li>
@@ -235,6 +236,6 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=20"></script>
+<script src="app.js?v=22"></script>
 </body>
 </html>
