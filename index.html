@@ -79,6 +79,7 @@
       <h2>Next event</h2>
       <p class="lead" id="ev-lead"></p>
       <div class="facts" id="ev-facts"></div>
+      <div class="sched" id="sched" hidden><h3>Coming up</h3><ol id="sched-list"></ol></div>
       <p class="note">More dates get announced in the group chat and added here.</p>
     </div>
     <div id="teesheet" class="sheet">
@@ -95,16 +96,18 @@
   <div class="wrap">
     <div>
       <h2>Live scoring</h2>
-      <p class="lead">We keep score in Squabbit. On tournament day one person per foursome enters scores, and the leaderboard updates for everyone in real time.</p>
+      <p class="lead">Scores go in right here on tournament day, and the leaderboard updates for everyone as they come in.</p>
       <ol class="steps">
-        <li id="live-1">Get the Squabbit app and join the event with the button here.</li>
-        <li>One player in each foursome enters the group's scores hole by hole.</li>
-        <li>Not playing? Open the event to follow along. Squabbit asks you to log in or make a free account first.</li>
+        <li>One player in each foursome taps <b>Enter scores</b>, picks their group and types the group code from the chat.</li>
+        <li>After each hole, tap in everyone's score. It saves straight away, and anything entered with no signal sends when you're back online.</li>
+        <li>Not playing? Just keep this page open to follow along. No app or account needed.</li>
       </ol>
+      <p class="note" id="sq-backup"></p>
     </div>
     <div class="board">
-      <div><span class="dot"></span><b>Leaderboard</b></div>
-      <div id="board-body"></div>
+      <div class="board-top"><div><span class="dot"></span><b>Leaderboard</b></div><div class="seg" role="group" aria-label="Score type"><button type="button" id="lb-gross" aria-pressed="true">Gross</button><button type="button" id="lb-net" aria-pressed="false">Net</button></div></div>
+      <div id="lb-body"></div>
+      <button type="button" class="go" id="sc-open" hidden>Enter scores</button>
     </div>
   </div>
 </section>
@@ -189,6 +192,18 @@
     <div class="dlg-btns"><button type="button" class="ghost" id="login-cancel">Cancel</button><button type="submit" class="save" id="login-go">Log in</button></div>
   </form>
 </dialog>
+
+<!-- scorer -->
+<div id="sc" class="sc" hidden role="dialog" aria-modal="true" aria-labelledby="sc-h">
+  <div class="sc-in">
+    <div class="sc-top">
+      <h2 id="sc-h">Enter scores</h2>
+      <button type="button" class="ghost sm" id="sc-close">Done</button>
+    </div>
+    <div class="sc-body" id="sc-body"></div>
+    <p class="sc-status" id="sc-status" role="status"></p>
+  </div>
+</div>
 
 <!-- admin -->
 <div id="adm" class="adm" hidden role="dialog" aria-modal="true" aria-labelledby="adm-h">

@@ -152,3 +152,59 @@ do $$ begin
   begin alter publication supabase_realtime add table public.signups; exception when duplicate_object then null; end;
   begin alter publication supabase_realtime add table public.site_data; exception when duplicate_object then null; end;
 end $$;
+
+-- ---------- live scoring ----------
+-- One row per player per hole for an event. Anyone can read; players write through post_score with the group code.
+create table if not exists public.scores (
+  event_id text not null,
+  name text not null,
+  hole int not null check (hole between 1 and 18),
+  strokes int not null check (strokes between 1 and 20),
+  updated_at timestamptz not null default now(),
+  primary key (event_id, name, hole)
+);
+alter table public.scores enable row level security;
+drop policy if exists "scores read" on public.scores;
+create policy "scores read" on public.scores for select using (true);
+drop policy if exists "scores admin delete" on public.scores;
+create policy "scores admin delete" on public.scores for delete to authenticated using (public.is_admin());
+
+-- A scorer saves one hole for one player. p_strokes null clears that hole.
+create or replace function public.post_score(p_code text, p_event text, p_name text, p_hole int, p_strokes int)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare d jsonb; v_code text; v_name text; v_list jsonb;
+begin
+  if not public.is_admin() then
+    select value into v_code from settings where key = 'group_code';
+    if coalesce(v_code, '') <> '' and lower(trim(coalesce(p_code, ''))) <> lower(trim(v_code)) then
+      raise exception 'wrong_code';
+    end if;
+  end if;
+  select data into d from site_data where id = 1;
+  if d is null or p_event is distinct from d->'event'->>'date' then raise exception 'wrong_event'; end if;
+  if p_hole is null or p_hole < 1 or p_hole > 18 then raise exception 'bad_hole'; end if;
+  if p_strokes is not null and (p_strokes < 1 or p_strokes > 20) then raise exception 'bad_score'; end if;
+  v_list := case when jsonb_array_length(coalesce(d->'event'->'inList', '[]'::jsonb)) > 0
+                 then d->'event'->'inList'
+                 else (select coalesce(jsonb_agg(r->0), '[]'::jsonb) from jsonb_array_elements(d->'roster') r) end;
+  select x into v_name from jsonb_array_elements_text(v_list) x where lower(x) = lower(trim(p_name)) limit 1;
+  if v_name is null or exists (select 1 from banned where lower(name) = lower(v_name)) then
+    raise exception 'not_in_field';
+  end if;
+  if p_strokes is null then
+    delete from scores where event_id = p_event and name = v_name and hole = p_hole;
+  else
+    insert into scores (event_id, name, hole, strokes) values (p_event, v_name, p_hole, p_strokes)
+    on conflict (event_id, name, hole) do update set strokes = excluded.strokes, updated_at = now();
+  end if;
+  return true;
+end $$;
+
+revoke all on function public.post_score(text, text, text, int, int) from public;
+grant execute on function public.post_score(text, text, text, int, int) to anon, authenticated;
+grant select on public.scores to anon, authenticated;
+grant delete on public.scores to authenticated;
+
+do $$ begin
+  begin alter publication supabase_realtime add table public.scores; exception when duplicate_object then null; end;
+end $$;
