@@ -671,3 +671,7 @@ nav .brand{display:flex;align-items:center;gap:12px;color:inherit;text-decoratio
 #live.is-live .live-crumb{display:inline-block;margin-bottom:6px}
 #live.is-live + #event .crumb{display:none}
 .lbr .s small{color:#b9d3c2}
+/* fine-line crest */
+.hero .logo.mark{aspect-ratio:68/86;width:min(30vw,130px);filter:none;object-fit:contain}
+nav img[src="logo-mark.svg"]{width:32px;height:40px;object-fit:contain}
+footer img[src="logo-mark.svg"]{object-fit:contain}

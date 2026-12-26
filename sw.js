@@ -1,7 +1,7 @@
 // Keeps a copy of the site on the phone so a refresh with no signal still opens it.
 // Always tries the network first, so updates show straight away when there is signal.
-const CACHE = "tt-shell-v15";
-const SHELL = ["./", "index.html", "styles.css", "app.js", "config.js", "vendor/supabase.js", "logo.webp", "logo-128.webp", "data.json", "favicon-48.png", "manifest.webmanifest", "icon-192.png"];
+const CACHE = "tt-shell-v16";
+const SHELL = ["./", "index.html", "styles.css", "app.js", "config.js", "vendor/supabase.js", "logo-mark.svg", "icon.svg", "data.json", "favicon-48.png", "manifest.webmanifest", "icon-192.png"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
