@@ -310,7 +310,7 @@ function drawScorer() {
   b.innerHTML = `<div class="sc-hole"><button type="button" class="ghost" id="sc-prev" ${scHole === 1 ? "disabled" : ""} aria-label="Previous hole">‹</button><div><b>Hole ${scHole}</b><span>Par ${P[scHole - 1]}</span></div><button type="button" class="ghost" id="sc-next" ${scHole === 18 ? "disabled" : ""} aria-label="Next hole">›</button></div>
   <div class="sc-dots">${P.map((_, i) => { const done = c.names.every(n => myVal(n, i + 1)); return `<button type="button" data-hole="${i + 1}" class="${i + 1 === scHole ? "on" : ""}${done ? " done" : ""}" aria-label="Hole ${i + 1}">${i + 1}</button>`; }).join("")}</div>
   <div class="sc-players">${c.names.map(n => { const v = myVal(n, scHole); return `<div class="sc-p"><div><b>${esc(n)}</b><span>${holeTot(n)}</span></div><div class="step"><button type="button" class="ghost" data-dn="${esc(n)}" aria-label="One less for ${esc(n)}">−</button><output class="${v ? v < P[scHole - 1] ? "u" : v > P[scHole - 1] ? "o" : "" : "none"}">${v || "–"}</output><button type="button" class="ghost" data-up="${esc(n)}" aria-label="One more for ${esc(n)}">+</button></div>${v ? `<button type="button" class="linkbtn dark" data-clr="${esc(n)}">Clear</button>` : ""}${(c.extra || []).includes(n) ? `<button type="button" class="linkbtn dark" data-unadd="${esc(n)}">Remove</button>` : ""}</div>`; }).join("")}</div>
-  <p class="hint">Tap + once to start at par. Scores save as you go.</p>
+  <p class="hint">Tap + once to start at par.${practice ? "" : " Scores save as you go."}</p>
   <details class="sc-more"><summary>Foursome, code and players</summary>${setup}</details>`;
   scStatus();
 }
