@@ -513,7 +513,8 @@ function drawScorer() {
     <div class="se-nums${scMore ? " all" : ""}" role="group" aria-label="Score for ${esc(scWho)} on hole ${h}">${nums.map(o => `<button type="button" data-pick="${o}" aria-pressed="${o === pick}" class="${o === p ? "par" : ""}"><span class="sym ${mark(o, p)}">${o}</span>${scMore ? "" : `<small>${LABEL(o - p)}</small>`}</button>`).join("")}</div>
     <button type="button" class="linkbtn dark se-more" data-more="1">${scMore ? "Show fewer numbers" : "More numbers (higher scores)"}</button>
     <button type="button" class="se-ok" data-ok="1" ${pick ? "" : "disabled"}>${pick ? `Confirm ${pick} for ${esc(sn[scWho])}` : "Pick a score"}</button>
-    <p class="hint">${left.length ? `Next up: ${esc(left.map(n => sn[n]).join(", "))}.` : "Last score for this hole. Confirming takes you back to the scorecard."}${v ? ` <button type="button" class="linkbtn dark" data-clr="${esc(scWho)}">Clear this score</button>` : ""}</p>`;
+    <p class="hint">${left.length ? `Next up: ${esc(left.map(n => sn[n]).join(", "))}.` : "Last score for this hole. Confirming takes you back to the scorecard."}</p>
+    <div class="se-alt"><button type="button" class="se-btn cancel" data-back="1">Cancel</button>${v ? `<button type="button" class="se-btn clear" data-clr="${esc(scWho)}">Clear ${esc(sn[scWho])}'s score</button>` : ""}</div>`;
     scStatus(); return;
   }
   scMode = "card";

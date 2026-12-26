@@ -655,3 +655,7 @@ nav .brand{display:flex;align-items:center;gap:12px;color:inherit;text-decoratio
 .gfacts div{border-right:1px solid var(--line)!important;border-top:0!important;padding:9px 10px;min-width:0}
 .gfacts div:last-child{border-right:0!important}
 @media(max-width:760px){.gfacts{grid-template-columns:minmax(0,2fr) minmax(0,.8fr) minmax(0,1.3fr)}.gfacts b{font-size:19px;line-height:1.05;overflow-wrap:anywhere}.gfacts span{font-size:10.5px;letter-spacing:.08em}}
+.se-alt{display:flex;gap:10px;margin-top:4px}
+.se-btn{flex:1;min-height:52px;border-radius:var(--r);font:800 18px/1 var(--display);text-transform:uppercase;letter-spacing:.04em;cursor:pointer;padding:0 12px}
+.se-btn.cancel{background:var(--deep);color:#fff;border:2px solid var(--deep)}
+.se-btn.clear{background:var(--flag);color:#fff;border:2px solid var(--flag)}
