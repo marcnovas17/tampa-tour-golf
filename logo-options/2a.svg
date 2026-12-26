@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Tampa Tour">
+  <defs><clipPath id="in"><path d="M60 11l37 10.5V56c0 25-17 41-37 52C40 97 23 81 23 56V21.5z"/></clipPath></defs>
+  <path d="M60 6l42 12v38c0 28-19 46-42 58C37 102 18 84 18 56V18z" fill="#f6b51e"/>
+  <path d="M60 11l37 10.5V56c0 25-17 41-37 52C40 97 23 81 23 56V21.5z" fill="#0b3320"/>
+  <g transform="translate(60 40) scale(.62) translate(-57 -66)"><path d="M60 92c1-14 0-26-3-36" stroke="#f6b51e" stroke-width="4.5" fill="none" stroke-linecap="round"/><path fill="#f6b51e" d="M57 56c-8-6-18-6-25-1 8-1 15 1 25 1zM57 56c-3-9-11-14-20-14 7 3 12 8 20 14zM57 56c3-9 11-13 20-12-7 2-13 6-20 12zM57 56c8-5 18-4 24 2-8-2-15-2-24-2zM57 56c0-8 3-14 8-17-2 5-5 10-8 17z"/></g>
+  <g clip-path="url(#in)"><rect x="0" y="55" width="120" height="16" fill="#f4f0e4"/><path d="M0 55h120M0 71h120" stroke="#f6b51e" stroke-width="1.6"/></g>
+  
+  <text x="60" y="67.5" text-anchor="middle" font-family="Georgia,'Times New Roman',serif" font-weight="700" font-size="13" letter-spacing="3" fill="#0b3320">TAMPA</text>
+  <text x="60" y="88" text-anchor="middle" font-family="Georgia,'Times New Roman',serif" font-weight="700" font-size="15" letter-spacing="3.5" fill="#f6b51e">TOUR</text>
+  <circle cx="60" cy="100" r="3.6" fill="#f4f0e4"/>
+</svg>
