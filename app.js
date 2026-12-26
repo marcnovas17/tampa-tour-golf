@@ -4,7 +4,9 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const url = s => /^https:\/\//i.test(String(s || "")) ? String(s) : "";
 const pad = n => String(n).padStart(2, "0");
-const now = new Date(), today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+// the league's calendar runs on Tampa time, whatever time zone the phone is set to
+const etDate = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+let today = etDate();
 const dt = s => { const [y, m, d] = String(s).split("-").map(Number); return new Date(y, (m || 1) - 1, d || 1); };
 const words = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"];
 const store = {
@@ -220,7 +222,7 @@ ${inList.length ? `<div class="fact"><span>Who's in</span><b>${inList.length} co
   }).join("");
   $("tee-sub").textContent = !sb ? "Tee time picks open soon." : days < 0 ? "Tee times for the next event will show here." : me ? `You're in, ${me.name}. Tap Leave if you need to switch groups.` : "Tap Join on an open spot to pick your tee time, or open a foursome to keep score.";
 
-  $("sc-open").hidden = !(sb && (days === 0 || isAdmin));
+  $("sc-open").hidden = !(sb && (days === 0 || (isAdmin && days < 0)));
   renderBoard(days);
 
   // standings
@@ -361,7 +363,7 @@ function renderGroup(gi) {
     return `<div class="gp"><span class="ball on"></span><span class="n">${esc(s.name)}${isMe ? '<span class="you">You</span>' : ""}<small>Handicap ${esc(hcpIdx(s.name) || "–")}</small></span>${r && r.thru ? `<span class="gs"><b${r.toPar < 0 ? ' class="u"' : ""}>${par(r.toPar)}</b><small>${r.thru === 18 ? "F" : "Thru " + r.thru}</small></span>` : ""}${isMe ? `<button type="button" class="leave-btn" data-leave="1">Leave</button>` : ""}</div>`;
   }).join("");
   const n = signups.filter(x => x.group_idx === gi).length;
-  const canScore = !!sb && (days === 0 || isAdmin);
+  const canScore = !!sb && (days === 0 || (isAdmin && days < 0));
   const start = !sb ? "" : canScore
     ? `<button type="button" class="start" data-start="${gi}">${rows.some(x => signups.some(s => s.group_idx === gi && s.name === x.name) && x.thru) ? "Continue round" : "Start round"}</button><p class="hint">One player in the foursome keeps score for everyone. You'll need the group code from the chat.</p>`
     : days > 0 ? `<button type="button" class="start" disabled>Start round opens on ${dt(E.date).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })}</button><button type="button" class="ghost practice" data-practice="${gi}">Try a practice round (nothing saves)</button>`
@@ -571,6 +573,7 @@ async function flush() {
   if (Object.keys(queue()).length) setTimeout(flush, 8000);
 }
 addEventListener("online", flush);
+setInterval(() => { const t = etDate(); if (t !== today) { today = t; if (D) { render(); renderRoute(); } } }, 20000);
 // keep the box you're typing in above the phone's keyboard
 document.addEventListener("focusin", e => { const t = e.target; if (t.matches && t.matches("input,select,textarea") && innerWidth < 761) setTimeout(() => t.scrollIntoView({ block: "center", behavior: "smooth" }), 300); });
 addEventListener("offline", () => { if (D) { syncBar(); if (!$("sc").hidden) scStatus(); } });
