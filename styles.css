@@ -531,3 +531,49 @@ footer b{font-family:var(--display);text-transform:uppercase;font-size:24px;lett
 }
 nav.tabbar a[aria-current="page"]{background:none}
 @media(max-width:760px){.gfacts{grid-template-columns:1fr 1fr}.gfacts div:nth-child(2n){border-right:0}.gfacts div:nth-child(n+3){border-top:1px solid var(--line)}}
+
+/* ---------- scorecard and score entry ---------- */
+.sc-in{border-radius:var(--r)}
+.sc-top h2{font-size:28px}
+.se-go{display:flex;justify-content:space-between;align-items:center;min-height:60px;padding:0 18px;background:var(--green);color:#fff;font-family:var(--display);text-transform:uppercase;font-weight:800;font-size:26px;letter-spacing:.03em;border-radius:var(--r)}
+.se-go span{font-size:32px;color:var(--gold)}
+.se-done{font-family:var(--display);text-transform:uppercase;font-size:24px;font-weight:800;margin:0;color:var(--acc)}
+.sc-cardwrap{overflow-x:auto;border:1px solid var(--ink);border-radius:var(--r)}
+.sc-card{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:15px;text-align:center;--sym-bg:var(--bg)}
+.sc-card th,.sc-card td{padding:0 4px;height:42px;border-bottom:1px solid var(--line);border-left:1px solid var(--line)}
+.sc-card thead th{background:var(--deep);color:#fff;font-size:12px;text-transform:uppercase;letter-spacing:.06em;height:38px;font-weight:600;white-space:nowrap}
+.sc-card thead th:first-child,.sc-card tbody th{border-left:0}
+.sc-card tbody th{width:52px}
+.sc-card tbody th button{width:100%;min-height:42px;padding:0;background:none;color:var(--ink);font-family:var(--mono);font-weight:600;font-size:15px;border-radius:0}
+.sc-card td.par{color:var(--soft);width:44px}
+.sc-card tr[data-hole]{cursor:pointer}
+.sc-card tr[data-hole]:hover td,.sc-card tr[data-hole]:hover th{background:var(--card)}
+.sc-card tr.next th button{background:var(--gold);color:#101a13}
+.sc-card tr.sub th,.sc-card tr.sub td{background:var(--card);font-weight:600;text-transform:uppercase;font-size:12px;letter-spacing:.06em}
+.sc-card tr.sub td{font-size:15px;letter-spacing:0}
+.sc-card tr.grand th,.sc-card tr.grand td{border-bottom:2px solid var(--ink)}
+.sc-card tr.topar th{text-transform:uppercase;font-size:12px;letter-spacing:.06em;font-weight:600}
+.sc-card tr.topar td{font-weight:600;font-size:17px}
+.sc-card .sym{min-width:1.8em;height:1.8em}
+.se-top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.se-hole{text-align:right;display:grid}
+.se-hole b{font-family:var(--display);text-transform:uppercase;font-size:34px;font-weight:900;line-height:.9}
+.se-hole span{font-family:var(--mono);font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--soft)}
+.se-who{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:1px solid var(--ink);border-radius:var(--r);overflow:hidden}
+.se-who button{display:grid;justify-items:center;gap:2px;min-height:62px;padding:6px 2px;background:var(--bg);color:var(--ink);border-radius:0;border-left:1px solid var(--line);font-size:13px;font-weight:600;--sym-bg:var(--bg)}
+.se-who button:first-child{border-left:0}
+.se-who button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.se-who button b{font-family:var(--mono);font-size:16px}
+.se-who button[aria-selected=true]{background:var(--deep);color:#fff;--sym-bg:var(--deep);box-shadow:inset 0 -4px 0 var(--gold)}
+.se-name{font-size:clamp(36px,10vw,52px);margin:4px 0 0}
+.se-nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.se-nums.all{grid-template-columns:repeat(5,1fr)}
+.se-nums button{--sym-bg:var(--bg);display:grid;justify-items:center;align-content:center;gap:2px;min-height:78px;padding:4px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:var(--r);font-family:var(--mono);font-size:28px;font-weight:600}
+.se-nums.all button{min-height:58px;font-size:22px}
+.se-nums button small{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--soft);font-weight:500}
+.se-nums button.par{border:2px solid var(--ink)}
+.se-nums button[aria-pressed=true]{--sym-bg:var(--green);background:var(--green);color:#fff;border-color:var(--green)}
+.se-nums button[aria-pressed=true] small{color:#d6e6db}
+.se-more{justify-self:start}
+.se-ok{min-height:64px;background:var(--gold);color:#101a13;font-family:var(--display);text-transform:uppercase;font-size:26px;font-weight:800;letter-spacing:.03em;border-radius:var(--r)}
+.se-ok:disabled{background:var(--card);color:var(--soft);font-size:20px}

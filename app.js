@@ -434,9 +434,19 @@ function scStatus() {
   const n = Object.keys(queue()).length;
   $("sc-status").textContent = n ? `${n} score${n === 1 ? "" : "s"} waiting to send. ${navigator.onLine === false ? "They'll send when you have signal." : "Sending…"}` : "All scores saved.";
 }
+let scMode = "card", scWho = null, scPick = null, scMore = false;
+// short column names; first names unless two players in the card share one
+function shortNames(names) {
+  const first = n => n.split(" ")[0], m = {};
+  names.forEach(n => { const f = first(n), dup = names.filter(x => first(x) === f).length > 1; m[n] = dup ? `${f} ${(n.split(" ").slice(-1)[0] || "")[0] || ""}.` : f; });
+  return m;
+}
+const nextHoleOf = names => { for (let i = 1; i <= 18; i++) if (!names.every(n => myVal(n, i))) return i; return 0; };
+const LABEL = d => d <= -3 ? "Albatross" : d === -2 ? "Eagle" : d === -1 ? "Birdie" : d === 0 ? "Par" : d === 1 ? "Bogey" : d === 2 ? "Double" : d === 3 ? "Triple" : `+${d}`;
+function openHole(h, names) { scMode = "entry"; scHole = h; scWho = names.find(n => !myVal(n, h)) || names[0]; scPick = null; scMore = false; }
 function drawScorer() {
   const E = D.event, P = PARS(E), c = scCard(), b = $("sc-body"), code = store.get("tt-code");
-  $("sc-h").textContent = practice ? "Practice scorecard" : `${E.name || "Enter scores"}`;
+  $("sc-h").textContent = practice ? "Practice scorecard" : (c.g !== null && E.groups[c.g] ? E.groups[c.g].label : (E.name || "Scorecard"));
   const field = fieldList().filter(n => !c.names.includes(n)).sort((a, x) => a.localeCompare(x));
   const setup = `<div class="sc-setup">
     ${TEES(E).length ? `<div class="f"><span>Tees your group plays</span><div class="tees">${TEES(E).map(t => `<button type="button" data-tee="${esc(t.name)}" aria-pressed="${c.tee === t.name}" class="ghost">${esc(t.name)}<small>${t.yards ? t.yards.reduce((a, b) => a + b, 0) + " yds" : ""}</small></button>`).join("")}</div></div>` : ""}
@@ -444,24 +454,43 @@ function drawScorer() {
     ${isAdmin || practice ? "" : `<label class="f"><span>Group code (from the group chat)</span><input id="sc-code" value="${esc(code || "")}" autocomplete="off" autocapitalize="off"></label>`}
     <label class="f"><span>Add a player who isn't on the tee sheet</span><select id="sc-add"><option value="">Choose</option>${field.map(n => `<option>${esc(n)}</option>`).join("")}</select></label>
   </div>`;
-  if (!c.names.length) { b.innerHTML = setup + `<p class="hint">Pick your foursome to load its players from the tee sheet, or add players one by one.</p>`; scStatus(); return; }
-  const holeTot = n => { let t = 0, k = 0; for (let i = 1; i <= 18; i++) { const v = myVal(n, i); if (v) { t += v - P[i - 1]; k++; } } return k ? `${par(t)} thru ${k}` : "No holes yet"; };
-  b.innerHTML = `<div class="sc-hole"><button type="button" class="ghost" id="sc-prev" ${scHole === 1 ? "disabled" : ""} aria-label="Previous hole">‹</button><div><b>Hole ${scHole}</b><span>${(() => { const t = teeOf(E, c.tee); const y = t && t.yards ? t.yards[scHole - 1] : null; return `${y ? `${y} yards · ` : ""}Par ${P[scHole - 1]}${t ? ` · ${esc(t.name)} tees` : ""}`; })()}</span></div><button type="button" class="ghost" id="sc-next" ${scHole === 18 ? "disabled" : ""} aria-label="Next hole">›</button></div>
-  <div class="sc-dots">${P.map((_, i) => { const done = c.names.every(n => myVal(n, i + 1)); return `<button type="button" data-hole="${i + 1}" class="${i + 1 === scHole ? "on" : ""}${done ? " done" : ""}" aria-label="Hole ${i + 1}">${i + 1}</button>`; }).join("")}</div>
-  <div class="sc-players">${c.names.map(n => { const v = myVal(n, scHole), p = P[scHole - 1];
-    const opts = [p - 2, p - 1, p, p + 1, p + 2, p + 3].filter(x => x >= 1);
-    if (v && !opts.includes(v)) opts.push(v);
-    return `<div class="sc-p"><div class="who"><b>${esc(n)}</b><span>${holeTot(n)}</span></div>
-    <div class="chips" role="group" aria-label="Score for ${esc(n)} on hole ${scHole}">${opts.sort((a, x) => a - x).map(o => `<button type="button" class="chip${o === v ? " on" : ""}${o === p ? " par" : ""}" data-set="${o}" data-who="${esc(n)}" aria-pressed="${o === v}"><span class="sym ${mark(o, p)}">${o}</span></button>`).join("")}<button type="button" class="chip more" data-up="${esc(n)}" aria-label="One more stroke for ${esc(n)}">+</button></div>
-    <div class="row-btns">${v ? `<button type="button" class="linkbtn dark" data-clr="${esc(n)}">Clear</button>` : ""}${(c.extra || []).includes(n) ? `<button type="button" class="linkbtn dark" data-unadd="${esc(n)}">Remove</button>` : ""}</div></div>`; }).join("")}</div>
-  <p class="hint">Tap each player's score. Par is in the middle, so a bogey is one to the right. + goes past the last box.${practice ? "" : " Scores save as you go."}</p>
-  <details class="sc-more"><summary>Foursome, code and players</summary>${setup}</details>`;
+  if (!c.names.length) { scMode = "card"; b.innerHTML = setup + `<p class="hint">${c.g === null ? "Pick your foursome to load its players from the tee sheet, or add players one by one." : "Nobody has picked a spot in this foursome yet. Add the players who are playing together."}</p>`; scStatus(); return; }
+  const sn = shortNames(c.names), tee = teeOf(E, c.tee);
+  if (scMode === "entry" && c.names.includes(scWho)) {
+    const h = scHole, p = P[h - 1], v = myVal(scWho, h), pick = scPick ?? v;
+    let nums = [p - 2, p - 1, p, p + 1, p + 2, p + 3].filter(x => x >= 1);
+    if (scMore) nums = Array.from({ length: 15 }, (_, i) => i + 1);
+    if (pick && !nums.includes(pick)) nums.push(pick);
+    nums.sort((x, y) => x - y);
+    const left = c.names.filter(n => n !== scWho && !myVal(n, h));
+    b.innerHTML = `<div class="se-top"><button type="button" class="linkbtn dark" data-back="1">‹ Scorecard</button><div class="se-hole"><b>Hole ${h}</b><span>Par ${p}${tee && tee.yards ? ` · ${tee.yards[h - 1]} yds` : ""}${tee ? ` · ${esc(tee.name)}` : ""}</span></div></div>
+    <div class="se-who" role="tablist" aria-label="Players">${c.names.map(n => { const x = myVal(n, h); return `<button type="button" role="tab" data-pwho="${esc(n)}" aria-selected="${n === scWho}"><span>${esc(sn[n])}</span><b class="sym ${mark(x, p)}">${x || "–"}</b></button>`; }).join("")}</div>
+    <h3 class="se-name">${esc(scWho)}</h3>
+    <div class="se-nums${scMore ? " all" : ""}" role="group" aria-label="Score for ${esc(scWho)} on hole ${h}">${nums.map(o => `<button type="button" data-pick="${o}" aria-pressed="${o === pick}" class="${o === p ? "par" : ""}"><span class="sym ${mark(o, p)}">${o}</span>${scMore ? "" : `<small>${LABEL(o - p)}</small>`}</button>`).join("")}</div>
+    <button type="button" class="linkbtn dark se-more" data-more="1">${scMore ? "Show fewer numbers" : "More numbers (higher scores)"}</button>
+    <button type="button" class="se-ok" data-ok="1" ${pick ? "" : "disabled"}>${pick ? `Confirm ${pick} for ${esc(sn[scWho])}` : "Pick a score"}</button>
+    <p class="hint">${left.length ? `Next up: ${esc(left.map(n => sn[n]).join(", "))}.` : "Last score for this hole. Confirming takes you back to the scorecard."}${v ? ` <button type="button" class="linkbtn dark" data-clr="${esc(scWho)}">Clear this score</button>` : ""}</p>`;
+    scStatus(); return;
+  }
+  scMode = "card";
+  const nh = nextHoleOf(c.names);
+  const cell = (n, i) => { const v = myVal(n, i); return `<td>${v ? `<span class="sym ${mark(v, P[i - 1])}">${v}</span>` : ""}</td>`; };
+  const sum = (n, a, z) => { let t = 0; for (let i = a; i <= z; i++) t += myVal(n, i) || 0; return t || ""; };
+  const row = i => `<tr data-hole="${i}" class="${c.names.every(n => myVal(n, i)) ? "done" : ""}${i === nh ? " next" : ""}"><th><button type="button" data-hole="${i}" aria-label="Score hole ${i}">${i}</button></th><td class="par">${P[i - 1]}</td>${c.names.map(n => cell(n, i)).join("")}</tr>`;
+  const tot = (label, a, z, cls) => `<tr class="${cls}"><th>${label}</th><td class="par">${P.slice(a - 1, z).reduce((x, y) => x + y, 0)}</td>${c.names.map(n => `<td>${sum(n, a, z)}</td>`).join("")}</tr>`;
+  const toPar = n => { let t = 0, k = 0; for (let i = 1; i <= 18; i++) { const v = myVal(n, i); if (v) { t += v - P[i - 1]; k++; } } return k ? par(t) : "–"; };
+  b.innerHTML = `${nh ? `<button type="button" class="se-go" data-hole="${nh}">Score hole ${nh} <span>›</span></button>` : `<p class="se-done">All 18 holes are in. Nice round.</p>`}
+  <div class="sc-cardwrap"><table class="sc-card"><thead><tr><th>Hole</th><th class="par">Par</th>${c.names.map(n => `<th>${esc(sn[n])}</th>`).join("")}</tr></thead>
+  <tbody>${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(row).join("")}${tot("Out", 1, 9, "sub")}${[10, 11, 12, 13, 14, 15, 16, 17, 18].map(row).join("")}${tot("In", 10, 18, "sub")}${tot("Total", 1, 18, "sub grand")}
+  <tr class="topar"><th colspan="2">To par</th>${c.names.map(n => `<td>${toPar(n)}</td>`).join("")}</tr></tbody></table></div>
+  <p class="hint">Tap any hole to enter or fix scores.${practice ? "" : " Every score saves as soon as you confirm it."}</p>
+  <details class="sc-more"><summary>Foursome, tees, code and players</summary>${setup}${(c.extra || []).length ? `<div class="row-btns">${c.extra.map(n => `<button type="button" class="linkbtn dark" data-unadd="${esc(n)}">Remove ${esc(n)}</button>`).join("")}</div>` : ""}</details>`;
   scStatus();
 }
 function setScore(name, hole, val) {
-  if (practice) { prac[`${name}|${hole}`] = val; drawScorer(); return; }
+  if (practice) { prac[`${name}|${hole}`] = val; return; }
   const q = queue(); q[`${name}|${hole}`] = { v: val, t: scCard().tee || "" }; store.set(qKey(), q);
-  drawScorer(); flush();
+  flush();
 }
 async function flush() {
   if (sending || !sb) return; sending = true;
@@ -489,9 +518,7 @@ addEventListener("online", flush);
 addEventListener("offline", () => { if (D) { syncBar(); if (!$("sc").hidden) scStatus(); } });
 function openScorer(p) {
   practice = p; if (p) prac = {};
-  const c = scCard(); const P = PARS(D.event);
-  // start on the first hole the group hasn't finished
-  scHole = 1; for (let i = 1; i <= 18; i++) { if (!c.names.length || !c.names.every(n => myVal(n, i))) { scHole = i; break; } scHole = 18; }
+  scMode = "card"; scWho = null; scPick = null; scMore = false;
   $("sc").hidden = false; document.body.style.overflow = "hidden"; drawScorer();
 }
 $("sc-open").addEventListener("click", () => openScorer(false));
@@ -504,17 +531,24 @@ $("sc").addEventListener("change", e => {
   if (e.target.id === "sc-code") { store.set("tt-code", e.target.value.trim()); flush(); }
 });
 $("sc").addEventListener("click", e => {
-  const b = e.target.closest("button"); if (!b) return;
-  const P = PARS(D.event);
-  if (b.id === "sc-prev" && scHole > 1) { scHole--; drawScorer(); }
-  else if (b.id === "sc-next" && scHole < 18) { scHole++; drawScorer(); }
-  else if (b.dataset.hole) { scHole = +b.dataset.hole; drawScorer(); }
-  else if (b.dataset.set) setScore(b.dataset.who, scHole, +b.dataset.set);
-  else if (b.dataset.tee) { const c = store.get(cardKey()) || { g: null, extra: [] }; c.tee = b.dataset.tee; store.set(cardKey(), c); drawScorer(); }
-  else if (b.dataset.up) { const v = myVal(b.dataset.up, scHole); setScore(b.dataset.up, scHole, Math.min(20, Math.max(v || 0, P[scHole - 1] + 3) + 1)); }
-  else if (b.dataset.dn) { const v = myVal(b.dataset.dn, scHole); setScore(b.dataset.dn, scHole, v ? Math.max(1, v - 1) : P[scHole - 1]); }
-  else if (b.dataset.clr) setScore(b.dataset.clr, scHole, null);
-  else if (b.dataset.unadd) { const c = store.get(cardKey()) || { g: null, extra: [] }; c.extra = (c.extra || []).filter(x => x !== b.dataset.unadd); store.set(cardKey(), c); drawScorer(); }
+  const b = e.target.closest("button") || e.target.closest("tr[data-hole]"); if (!b) return;
+  const c = scCard();
+  if (b.dataset.hole) { openHole(+b.dataset.hole, c.names); drawScorer(); $("sc-body").scrollTop = 0; }
+  else if (b.dataset.back) { scMode = "card"; drawScorer(); }
+  else if (b.dataset.pwho) { scWho = b.dataset.pwho; scPick = null; scMore = false; drawScorer(); }
+  else if (b.dataset.pick) { scPick = +b.dataset.pick; drawScorer(); }
+  else if (b.dataset.more) { scMore = !scMore; drawScorer(); }
+  else if (b.dataset.ok) {
+    const val = scPick ?? myVal(scWho, scHole); if (!val) return;
+    setScore(scWho, scHole, val);
+    const i = c.names.indexOf(scWho), order = [...c.names.slice(i + 1), ...c.names.slice(0, i)];
+    const nxt = order.find(n => !myVal(n, scHole));
+    if (nxt) { scWho = nxt; scPick = null; scMore = false; } else scMode = "card";
+    drawScorer(); $("sc-body").scrollTop = 0;
+  }
+  else if (b.dataset.clr) { setScore(b.dataset.clr, scHole, null); scPick = null; drawScorer(); }
+  else if (b.dataset.tee) { const k = store.get(cardKey()) || { g: null, extra: [] }; k.tee = b.dataset.tee; store.set(cardKey(), k); drawScorer(); }
+  else if (b.dataset.unadd) { const k = store.get(cardKey()) || { g: null, extra: [] }; k.extra = (k.extra || []).filter(x => x !== b.dataset.unadd); store.set(cardKey(), k); drawScorer(); }
 });
 
 /* ---------- organizer login ---------- */
