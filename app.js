@@ -39,6 +39,60 @@ async function loadSignups() {
   }
 }
 
+
+/* ---------- add to calendar ---------- */
+function teeStart(E) {
+  const t = (E.groups || []).map(g => g.time).find(Boolean) || "";
+  const m = /(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i.exec(t);
+  if (!m) return null;
+  let h = +m[1]; const mi = +(m[2] || 0), ap = (m[3] || "").toLowerCase();
+  if (ap === "pm" && h < 12) h += 12; if (ap === "am" && h === 12) h = 0;
+  return h > 23 || mi > 59 ? null : [h, mi];
+}
+// tee times are Tampa time, whatever time zone the visitor's phone is in
+function tampaToUTC(date, h, mi) {
+  const [y, m, d] = date.split("-").map(Number);
+  let t = Date.UTC(y, m - 1, d, h, mi);
+  for (let i = 0; i < 2; i++) {
+    const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(new Date(t)).map(x => [x.type, x.value]));
+    t += Date.UTC(y, m - 1, d, h, mi) - Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute);
+  }
+  return new Date(t);
+}
+const utcStamp = x => x.toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
+function icsHref(E) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(E.date || "")) return "";
+  const d = E.date.replace(/-/g, ""), st = teeStart(E);
+  const ics = s => String(s || "").replace(/[\\;,]/g, c => "\\" + c).replace(/\r?\n/g, " ");
+  const when = st
+    ? (() => { const s0 = tampaToUTC(E.date, st[0], st[1]), s1 = new Date(s0.getTime() + 5 * 36e5); return [`DTSTART:${utcStamp(s0)}`, `DTEND:${utcStamp(s1)}`]; })()
+    : (() => { const n = dt(E.date); n.setDate(n.getDate() + 1); return [`DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${n.getFullYear()}${pad(n.getMonth() + 1)}${pad(n.getDate())}`]; })();
+  const body = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Tampa Tour//EN", "BEGIN:VEVENT", `UID:tampatour-${d}@tampatourgolf.com`, `DTSTAMP:${utcStamp(new Date())}`, ...when,
+    `SUMMARY:${ics("Tampa Tour: " + (E.name || "Tournament"))}`, E.course ? `LOCATION:${ics(E.course)}` : "", `DESCRIPTION:${ics((E.teeNote ? "Tee times " + E.teeNote + ". " : "") + "Pick your tee time and see scores at https://tampatourgolf.com")}`, "END:VEVENT", "END:VCALENDAR"].filter(Boolean).join("\r\n");
+  return "data:text/calendar;charset=utf-8," + encodeURIComponent(body);
+}
+
+/* ---------- season stats, worked out from past results ---------- */
+function seasonStats(R) {
+  const P = new Map();
+  R.filter(r => !r.teams).forEach(r => r.rows.forEach(x => {
+    const name = String(x[1] || "").trim(), sc = String(x[2] || "").trim().toUpperCase();
+    if (!name) return;
+    const toPar = sc === "E" ? 0 : /^[+-]?\d+$/.test(sc) ? Number(sc) : null;
+    const pos = parseInt(String(x[0]).replace(/^T/i, ""), 10);
+    const p = P.get(name) || { name, n: 0, wins: 0, top3: 0, best: null, sum: 0, scored: 0, low: null };
+    p.n++;
+    if (pos === 1) p.wins++;
+    if (pos >= 1 && pos <= 3) p.top3++;
+    if (pos >= 1 && (p.best === null || pos < p.best.n)) p.best = { n: pos, label: String(x[0]).toUpperCase() };
+    if (toPar !== null) { p.sum += toPar; p.scored++; if (p.low === null || toPar < p.low) p.low = toPar; }
+    P.set(name, p);
+  }));
+  return [...P.values()].map(p => ({ ...p, avg: p.scored ? p.sum / p.scored : null }))
+    .sort((a, b) => (a.avg ?? 999) - (b.avg ?? 999) || b.n - a.n || a.name.localeCompare(b.name));
+}
+const par = v => v === null || v === undefined ? "–" : v === 0 ? "E" : (v > 0 ? "+" : "") + (Number.isInteger(v) ? v : v.toFixed(1));
+
 /* ---------- public page ---------- */
 function render() {
   const E = D.event, ok = /^\d{4}-\d{2}-\d{2}$/.test(E.date || "");
@@ -49,9 +103,12 @@ function render() {
   const total = E.groups.length * 4, inList = (E.inList || []).filter(Boolean);
   const sq = url(E.squabbit), code = E.code ? ` (invite code ${esc(E.code)})` : "";
   const me = mine();
+  const news = String(D.announcement || "").trim();
+  $("news").hidden = !news; $("news-text").textContent = news;
+  const cal = days >= 0 ? icsHref(E) : "";
   $("hero-sub").textContent = `Our golf group's tournaments around Tampa Bay. ${D.roster.length} players chasing the ${D.league.format || "season title"}. Pick your tee time, follow the scores live, see who's leading.`;
   $("next").innerHTML = days >= 0
-    ? `<small>Next event · ${esc(E.name)}</small><strong>${longDate}</strong><span>${E.course ? esc(E.course) : sl.length ? `Course to be picked: ${esc(sl.join(", "))} are on the shortlist.` : "Course to be picked."}</span><div class="count"><div><b>${days}</b><i>${days === 1 ? "day" : "days"} to go</i></div><div><b>${signups.length}/${total}</b><i>tee spots picked</i></div></div><a href="#teesheet">${me ? "See your tee time" : "Pick your tee time"}</a>${sq ? `<a href="${esc(sq)}" target="_blank" rel="noopener" style="background:var(--green);color:#fff">Join in Squabbit</a>` : ""}`
+    ? `<small>Next event · ${esc(E.name)}</small><strong>${longDate}</strong><span>${E.course ? esc(E.course) : sl.length ? `Course to be picked: ${esc(sl.join(", "))} are on the shortlist.` : "Course to be picked."}</span><div class="count"><div><b>${days}</b><i>${days === 1 ? "day" : "days"} to go</i></div><div><b>${signups.length}/${total}</b><i>tee spots picked</i></div></div><a href="#teesheet">${me ? "See your tee time" : "Pick your tee time"}</a>${cal ? `<a href="${cal}" download="tampa-tour-${esc(E.date)}.ics" class="cal">Add to my calendar</a>` : ""}${sq ? `<a href="${esc(sq)}" target="_blank" rel="noopener" style="background:var(--green);color:#fff">Join in Squabbit</a>` : ""}`
     : `<small>Next event</small><strong>Coming soon</strong><span>The next date goes out in the group chat.</span>`;
   $("ev-lead").textContent = days >= 0 ? `${E.name} on ${longDate}. ${E.field || ""}` : "The next event will be posted here soon.";
   $("ev-facts").innerHTML = `<div class="fact"><span>Date</span><b>${longDate}</b></div>
@@ -115,6 +172,11 @@ ${inList.length ? `<div class="fact"><span>Who's in</span><div><b>${inList.lengt
   const RO = [...D.roster].sort((a, b) => a[1] - b[1]);
   $("rost-lead").textContent = `All ${RO.length} players, by handicap index.`;
   $("rost").innerHTML = RO.map(x => `<div class="rp"><b>${esc(x[0])}</b><div class="hb"><i style="width:${Math.min(100, Math.max(0, x[1]) / 40 * 100)}%"></i></div><span>${Number(x[1]).toFixed(1)}</span></div>`).join("");
+  // season stats
+  const ST = seasonStats(R), indiv = R.filter(r => !r.teams).length;
+  $("stats-lead").textContent = ST.length ? `Every player's season across the ${words[indiv] ? words[indiv].toLowerCase() : indiv} stroke play event${indiv === 1 ? "" : "s"}, sorted by average score to par.` : "Stats show up here once results are posted.";
+  $("stats-t").innerHTML = ST.length ? `<thead><tr><th scope="col">Player</th><th scope="col">Events</th><th scope="col">Avg</th><th scope="col">Low</th><th scope="col">Best finish</th><th scope="col">Wins</th><th scope="col">Top 3</th></tr></thead><tbody>${ST.map(p => `<tr><th scope="row">${esc(p.name)}</th><td>${p.n}</td><td>${par(p.avg)}</td><td>${par(p.low)}</td><td>${p.best ? esc(p.best.label) : "–"}</td><td>${p.wins || "–"}</td><td>${p.top3 || "–"}</td></tr>`).join("")}</tbody>` : "";
+  $("stats-note").textContent = R.some(r => r.teams) ? "Team events count toward the standings but not these stats." : "";
 }
 
 /* ---------- picking a spot ---------- */
@@ -203,6 +265,7 @@ const msg = m => { $("adm-msg").textContent = m; };
 
 function readForm() {
   if (!draft) return; const E = draft.event; const v = id => $(id)?.value;
+  if (tab === "event" && $("a-news")) draft.announcement = v("a-news").trim();
   if (tab === "event" && $("a-name")) { E.name = v("a-name").trim(); E.date = v("a-date"); E.course = v("a-course").trim(); E.shortlist = csv(v("a-short")).filter(Boolean); E.field = v("a-field").trim(); E.teeNote = v("a-teenote").trim(); E.squabbit = v("a-sq").trim(); E.code = v("a-code").trim(); E.inList = csv(v("a-in")).filter(Boolean); }
   if (tab === "tee" && $("a-g0-label")) E.groups.forEach((g, gi) => { g.label = v(`a-g${gi}-label`).trim() || `Foursome ${gi + 1}`; g.time = v(`a-g${gi}-time`).trim(); g.maybe = $(`a-g${gi}-maybe`).checked; });
   if (tab === "standings" && $("a-st")) { draft.standings = lines(v("a-st")).map(l => { const c = csv(l); const n = Number(c.at(-1)); return [c.slice(0, -1).join(", ") || c[0], isNaN(n) ? 0 : n]; }).filter(x => x[0]); draft.league.format = v("a-lfmt").trim(); draft.league.note = v("a-lnote").trim(); draft.league.url = v("a-lurl").trim(); draft.league.code = v("a-lcode").trim(); }
@@ -219,7 +282,7 @@ const rowsText = r => r.rows.map(x => r.teams && !x[0] ? `- ${x[1]}, ${x[2]}` : 
 function drawAdmin() {
   $("tabs").innerHTML = TABS.map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === tab}" data-tab="${k}">${l}</button>`).join("");
   const E = draft.event, b = $("adm-body");
-  if (tab === "event") b.innerHTML = `<p class="hint">Change the date when the next event is set; the tee sheet starts fresh for each new date. Leave Course empty to show the shortlist.</p><div class="fg">
+  if (tab === "event") b.innerHTML = `<label class="f"><span>Announcement. Shows in a bar at the top of the site for everyone. Leave empty to hide it. Don't put the group code here.</span><textarea id="a-news" rows="2">${esc(draft.announcement || "")}</textarea></label><p class="hint">Change the date when the next event is set; the tee sheet starts fresh for each new date. Leave Course empty to show the shortlist.</p><div class="fg">
  ${fld("a-name", "Event name", E.name)}${fld("a-date", "Date", E.date, "date")}${fld("a-course", "Course (once picked)", E.course)}${fld("a-short", "Shortlist, comma separated", (E.shortlist || []).join(", "))}
  ${fld("a-teenote", "Tee times line", E.teeNote)}${fld("a-field", "Field note", E.field)}${fld("a-sq", "Squabbit event link", E.squabbit, "url", 'inputmode="url"')}${fld("a-code", "Squabbit event invite code", E.code)}</div>
  <label class="f"><span>Who's in, comma separated. Only these players can pick a tee time. Leave empty to let anyone on the roster pick.</span><textarea id="a-in" rows="3">${esc((E.inList || []).join(", "))}</textarea></label>`;
