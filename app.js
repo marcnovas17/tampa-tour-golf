@@ -169,8 +169,13 @@ function render() {
 <div class="fact"><span>Course</span><div><b>${esc(course)}</b>${!E.course && sl.length ? `<div class="short">${sl.map(c => `<span>${esc(c)}</span>`).join("")}</div>` : ""}</div></div>
 <div class="fact"><span>Tee times</span><b>${esc(E.teeNote || "See the tee sheet")}</b></div>
 <div class="fact"><span>Field</span><b>${E.groups.length} foursome${E.groups.length === 1 ? "" : "s"}, up to ${total} players</b></div>
-${inList.length ? `<div class="fact"><span>Who's in</span><div><b>${inList.length} confirmed</b><br>${esc(inList.join(", "))}</div></div>` : ""}
+${inList.length ? `<div class="fact"><span>Who's in</span><b>${inList.length} confirmed</b></div>` : ""}
 <div class="fact"><span>Scoring</span><div><b>Live on this site</b><br><a href="#live">See the leaderboard</a></div></div>`;
+  const hcpIdx = n => { const r = (D.roster || []).find(x => x[0] === n); return r && r[1] !== "" && r[1] != null && !isNaN(Number(r[1])) ? Number(r[1]) : null; };
+  const spotOf = n => { const x = signups.find(y => y.name === n); if (!x) return ""; const g = E.groups[x.group_idx]; return g ? (g.time || g.label) : ""; };
+  const field = [...inList].sort((a, b) => a.split(" ").slice(-1)[0].localeCompare(b.split(" ").slice(-1)[0]) || a.localeCompare(b));
+  $("ev-field").hidden = !field.length;
+  $("ev-field").innerHTML = field.length ? `<table class="ftab"><caption>The field</caption><thead><tr><th scope="col">Player</th><th scope="col">Handicap</th><th scope="col">Tee time</th></tr></thead><tbody>${field.map(n => { const h = hcpIdx(n), t = spotOf(n); return `<tr><th scope="row">${esc(n)}</th><td>${h === null ? "" : h.toFixed(1)}</td><td class="${t ? "" : "open"}">${t ? esc(t) : "Not picked"}</td></tr>`; }).join("")}</tbody></table>` : "";
   const up = (D.schedule || []).filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(x.date) && x.date >= today && x.date !== E.date).sort((a, b) => a.date.localeCompare(b.date));
   $("sched").hidden = !up.length;
   $("sched-list").innerHTML = up.map(x => `<li><b>${esc(dt(x.date).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" }))}</b><span>${esc(x.name || "Tournament")}${x.course ? ` · ${esc(x.course)}` : ""}</span></li>`).join("");

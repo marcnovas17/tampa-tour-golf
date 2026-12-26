@@ -277,3 +277,14 @@ button:disabled{opacity:.5;cursor:default}
 .tees button[aria-pressed=true]{background:var(--green);color:#fff;border-color:var(--green)}
 .tees button[aria-pressed=true] small{color:#d6e6db}
 .chip .sym{color:inherit;font-size:inherit}
+
+/* field table on the next event */
+.ftab-wrap{margin-top:18px;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.ftab{width:100%;border-collapse:collapse;font-size:15px}
+.ftab caption{text-align:left;font-weight:900;font-size:16px;padding:12px 14px 6px}
+.ftab th,.ftab td{padding:9px 14px;border-top:1px solid var(--line);text-align:left}
+.ftab thead th{font-size:13px;color:var(--soft);font-weight:700;background:var(--card)}
+.ftab tbody th{font-weight:700}
+.ftab td:nth-child(2){font-variant-numeric:tabular-nums;font-weight:700}
+.ftab thead th:nth-child(2),.ftab td:nth-child(2){text-align:right;width:6.5em}
+.ftab td.open{color:var(--soft)}
