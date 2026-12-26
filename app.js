@@ -476,7 +476,7 @@ function drawScorer() {
   const nh = nextHoleOf(c.names);
   const cell = (n, i) => { const v = myVal(n, i); return `<td>${v ? `<span class="sym ${mark(v, P[i - 1])}">${v}</span>` : ""}</td>`; };
   const sum = (n, a, z) => { let t = 0; for (let i = a; i <= z; i++) t += myVal(n, i) || 0; return t || ""; };
-  const row = i => `<tr data-hole="${i}" class="${c.names.every(n => myVal(n, i)) ? "done" : ""}${i === nh ? " next" : ""}"><th><button type="button" data-hole="${i}" aria-label="Score hole ${i}">${i}</button></th><td class="par">${P[i - 1]}</td>${c.names.map(n => cell(n, i)).join("")}</tr>`;
+  const row = i => `<tr data-hole="${i}" class="${c.names.every(n => myVal(n, i)) ? "done" : ""}${i === nh ? " nexthole" : ""}"><th><button type="button" data-hole="${i}" aria-label="Score hole ${i}">${i}</button></th><td class="par">${P[i - 1]}</td>${c.names.map(n => cell(n, i)).join("")}</tr>`;
   const tot = (label, a, z, cls) => `<tr class="${cls}"><th>${label}</th><td class="par">${P.slice(a - 1, z).reduce((x, y) => x + y, 0)}</td>${c.names.map(n => `<td>${sum(n, a, z)}</td>`).join("")}</tr>`;
   const toPar = n => { let t = 0, k = 0; for (let i = 1; i <= 18; i++) { const v = myVal(n, i); if (v) { t += v - P[i - 1]; k++; } } return k ? par(t) : "–"; };
   b.innerHTML = `${nh ? `<button type="button" class="se-go" data-hole="${nh}">Score hole ${nh} <span>›</span></button>` : `<p class="se-done">All 18 holes are in. Nice round.</p>`}
@@ -515,6 +515,8 @@ async function flush() {
   if (Object.keys(queue()).length) setTimeout(flush, 8000);
 }
 addEventListener("online", flush);
+// keep the box you're typing in above the phone's keyboard
+document.addEventListener("focusin", e => { const t = e.target; if (t.matches && t.matches("input,select,textarea") && innerWidth < 761) setTimeout(() => t.scrollIntoView({ block: "center", behavior: "smooth" }), 300); });
 addEventListener("offline", () => { if (D) { syncBar(); if (!$("sc").hidden) scStatus(); } });
 function openScorer(p) {
   practice = p; if (p) prac = {};

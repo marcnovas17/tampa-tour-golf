@@ -548,7 +548,7 @@ nav.tabbar a[aria-current="page"]{background:none}
 .sc-card td.par{color:var(--soft);width:44px}
 .sc-card tr[data-hole]{cursor:pointer}
 .sc-card tr[data-hole]:hover td,.sc-card tr[data-hole]:hover th{background:var(--card)}
-.sc-card tr.next th button{background:var(--gold);color:#101a13}
+.sc-card tr.nexthole th button{background:var(--gold);color:#101a13}
 .sc-card tr.sub th,.sc-card tr.sub td{background:var(--card);font-weight:600;text-transform:uppercase;font-size:12px;letter-spacing:.06em}
 .sc-card tr.sub td{font-size:15px;letter-spacing:0}
 .sc-card tr.grand th,.sc-card tr.grand td{border-bottom:2px solid var(--ink)}
@@ -577,3 +577,37 @@ nav.tabbar a[aria-current="page"]{background:none}
 .se-more{justify-self:start}
 .se-ok{min-height:64px;background:var(--gold);color:#101a13;font-family:var(--display);text-transform:uppercase;font-size:26px;font-weight:800;letter-spacing:.03em;border-radius:var(--r)}
 .se-ok:disabled{background:var(--card);color:var(--soft);font-size:20px}
+
+/* ---------- phone pass ---------- */
+.sc-body{display:flex;flex-direction:column;gap:14px}
+.sc-body>*{flex:none}
+.sc-card tr[data-hole]:hover td,.sc-card tr[data-hole]:hover th{background:none}
+@media(hover:hover){.sc-card tr[data-hole]:hover td,.sc-card tr[data-hole]:hover th{background:var(--card)}}
+.se-ok{position:sticky;bottom:0;z-index:1;box-shadow:0 -12px 16px -4px var(--bg)}
+.sc-in{height:100%;max-height:min(100dvh - 16px,860px)}
+@media(max-width:760px){
+  .sc{padding:0}
+  .sc-in{width:100%;max-height:none;height:100dvh;border-radius:0;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+  .sc-top h2{font-size:24px}
+}
+@media(max-height:640px){
+  .se-nums button{min-height:60px;font-size:24px}
+  .se-name{font-size:34px}
+  .se-who button{min-height:52px}
+  .se-ok{min-height:56px;font-size:22px}
+}
+/* taps: everything at least 44px tall */
+.join-btn{min-height:44px}
+#ev-cal a,#lg1,#join-1 a,.linkbtn{display:inline-flex;align-items:center;min-height:44px}
+/* tab bar labels readable outdoors */
+@media(max-width:760px){
+  .tabbar a{font-size:11.5px;letter-spacing:.06em}
+  nav[aria-label="Main"]{padding-top:max(6px,env(safe-area-inset-top))}
+}
+/* sun: stronger secondary text on paper */
+:root{--soft:light-dark(#4a5347,#a9b9ab)}
+/* iOS: never zoom when typing in a box */
+input,select,textarea{font-size:16px}
+@media(max-width:760px){.dlg{margin:max(16px,env(safe-area-inset-top)) auto auto;max-height:calc(100dvh - 32px);overflow:auto}}
+#sq-backup a{display:inline-flex;align-items:center;min-height:44px}.seg button{min-height:44px}
+.se-ok:disabled,.start:disabled{opacity:1}
