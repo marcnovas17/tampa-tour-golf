@@ -789,4 +789,27 @@ $("adm-save").addEventListener("click", async () => {
   const { data: { session } } = await sb.auth.getSession();
   if (session) { const { data: ok } = await sb.rpc("is_admin"); setAdmin(!!ok); }
 })();
+// pull down to refresh, for when the site runs from the home screen (no browser bar to reload with)
+(() => {
+  const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  if (!standalone) return;
+  const bar = document.createElement("div"); bar.id = "ptr"; bar.setAttribute("aria-hidden", "true"); bar.innerHTML = "<span>↓</span><b>Pull to refresh</b>"; document.body.appendChild(bar);
+  let y0 = null, d = 0;
+  const blocked = () => !$("sc").hidden || !!document.querySelector("dialog[open]") || ($("adm") && !$("adm").hidden);
+  addEventListener("touchstart", e => { y0 = scrollY <= 0 && !blocked() && e.touches.length === 1 ? e.touches[0].clientY : null; d = 0; }, { passive: true });
+  addEventListener("touchmove", e => {
+    if (y0 === null) return;
+    d = Math.max(0, e.touches[0].clientY - y0);
+    if (scrollY > 0) { y0 = null; d = 0; }
+    const k = Math.min(d, 120);
+    bar.style.transform = `translateY(${k * 0.8 - 60}px)`; bar.classList.toggle("go", d > 80);
+    bar.querySelector("b").textContent = d > 80 ? "Let go to refresh" : "Pull to refresh";
+  }, { passive: true });
+  addEventListener("touchend", () => {
+    if (y0 !== null && d > 80) { bar.classList.add("busy"); bar.querySelector("b").textContent = "Refreshing…"; bar.style.transform = "translateY(10px)"; try { flush(); } catch (e) {} setTimeout(() => location.reload(), 350); }
+    else bar.style.transform = "";
+    y0 = null; d = 0;
+  });
 })();
+})();
+
