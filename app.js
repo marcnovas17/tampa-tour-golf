@@ -184,7 +184,6 @@ function render() {
   const course = E.course || "Course to be picked";
   const sl = (E.shortlist || []).filter(Boolean);
   const total = E.groups.length * 4, inList = (E.inList || []).filter(Boolean);
-  const sq = url(E.squabbit), code = E.code ? ` (invite code ${esc(E.code)})` : "";
   const me = mine();
   const news = String(D.announcement || "").trim();
   $("news").hidden = !news; $("news-text").textContent = news;
@@ -221,13 +220,8 @@ ${inList.length ? `<div class="fact"><span>Who's in</span><b>${inList.length} co
   }).join("");
   $("tee-sub").textContent = !sb ? "Tee time picks open soon." : days < 0 ? "Tee times for the next event will show here." : me ? `You're in, ${me.name}. Tap Leave if you need to switch groups.` : "Tap Join on an open spot to pick your tee time, or open a foursome to keep score.";
 
-  $("sq-backup").innerHTML = sq ? `Backup: the event is also set up in Squabbit. <a href="${esc(sq)}" target="_blank" rel="noopener" style="color:#fff">Open it in Squabbit</a>${code}.` : "";
   $("sc-open").hidden = !(sb && (days === 0 || isAdmin));
   renderBoard(days);
-  const lg = url(D.league.url), lcode = D.league.code ? ` (invite code ${esc(D.league.code)})` : "";
-  $("join-1").innerHTML = `Ask a member to add you to the Tampa Tour group chat, and join the league in Squabbit${lg ? `: <a href="${esc(lg)}" target="_blank" rel="noopener">Tampa Tour league</a>` : ""}${lcode}.`;
-  $("join-3").innerHTML = `On the day, one player per foursome enters the group's scores on this site.`;
-  $("lg1").hidden = !lg; if (lg) $("lg1").href = lg;
 
   // standings
   const pend = pendingPoints(), base = addPoints(D.standings, pend);
@@ -649,9 +643,9 @@ const msg = m => { $("adm-msg").textContent = m; };
 function readForm() {
   if (!draft) return; const E = draft.event; const v = id => $(id)?.value;
   if (tab === "event" && $("a-news")) draft.announcement = v("a-news").trim();
-  if (tab === "event" && $("a-name")) { E.name = v("a-name").trim(); E.date = v("a-date"); E.course = v("a-course").trim(); E.shortlist = csv(v("a-short")).filter(Boolean); E.field = v("a-field").trim(); E.teeNote = v("a-teenote").trim(); E.squabbit = v("a-sq").trim(); E.code = v("a-code").trim(); E.inList = csv(v("a-in")).filter(Boolean); }
+  if (tab === "event" && $("a-name")) { E.name = v("a-name").trim(); E.date = v("a-date"); E.course = v("a-course").trim(); E.shortlist = csv(v("a-short")).filter(Boolean); E.field = v("a-field").trim(); E.teeNote = v("a-teenote").trim(); E.inList = csv(v("a-in")).filter(Boolean); }
   if (tab === "tee" && $("a-g0-label")) E.groups.forEach((g, gi) => { g.label = v(`a-g${gi}-label`).trim() || `Foursome ${gi + 1}`; g.time = v(`a-g${gi}-time`).trim(); g.maybe = $(`a-g${gi}-maybe`).checked; });
-  if (tab === "standings" && $("a-st")) { draft.standings = lines(v("a-st")).map(l => { const c = csv(l); const n = Number(c.at(-1)); return [c.slice(0, -1).join(", ") || c[0], isNaN(n) ? 0 : n]; }).filter(x => x[0]); draft.league.format = v("a-lfmt").trim(); draft.league.note = v("a-lnote").trim(); draft.league.url = v("a-lurl").trim(); draft.league.code = v("a-lcode").trim(); }
+  if (tab === "standings" && $("a-st")) { draft.standings = lines(v("a-st")).map(l => { const c = csv(l); const n = Number(c.at(-1)); return [c.slice(0, -1).join(", ") || c[0], isNaN(n) ? 0 : n]; }).filter(x => x[0]); draft.league.format = v("a-lfmt").trim(); draft.league.note = v("a-lnote").trim(); }
   if (tab === "results" && $("res-ed")) draft.results = draft.results.map((r, i) => {
     const teams = $(`a-r${i}-teams`).checked;
     const rows = lines(v(`a-r${i}-rows`)).map(l => { if (teams && /^-/.test(l)) { const c = csv(l.replace(/^-\s*/, "")); return ["", c.slice(0, -1).join(", ") || c[0], c.length > 1 ? c.at(-1) : ""]; } const c = csv(l); return c.length >= 3 ? [c[0], c.slice(1, -1).join(", "), c.at(-1)] : ["", c[0], c[1] || ""]; });
@@ -669,7 +663,7 @@ function drawAdmin() {
   const E = draft.event, b = $("adm-body");
   if (tab === "event") b.innerHTML = `<label class="f"><span>Announcement. Shows in a bar at the top of the site for everyone. Leave empty to hide it. Don't put the group code here.</span><textarea id="a-news" rows="2">${esc(draft.announcement || "")}</textarea></label><p class="hint">Change the date when the next event is set; the tee sheet starts fresh for each new date. Leave Course empty to show the shortlist.</p><div class="fg">
  ${fld("a-name", "Event name", E.name)}${fld("a-date", "Date", E.date, "date")}${fld("a-course", "Course (once picked)", E.course)}${fld("a-short", "Shortlist, comma separated", (E.shortlist || []).join(", "))}
- ${fld("a-teenote", "Tee times line", E.teeNote)}${fld("a-field", "Field note", E.field)}${fld("a-sq", "Squabbit event link", E.squabbit, "url", 'inputmode="url"')}${fld("a-code", "Squabbit event invite code", E.code)}</div>
+ ${fld("a-teenote", "Tee times line", E.teeNote)}${fld("a-field", "Field note", E.field)}</div>
  <label class="f"><span>Who's in, comma separated. Only these players can pick a tee time. Leave empty to let anyone on the roster pick.</span><textarea id="a-in" rows="3">${esc((E.inList || []).join(", "))}</textarea></label>`;
   if (tab === "tee") {
     const names = fieldList().filter(n => !signups.some(s => s.name === n)).sort((a, c) => a.localeCompare(c));
@@ -681,7 +675,7 @@ function drawAdmin() {
  ${full ? "" : `<div class="fg"><label class="f"><span>Add a player</span><select id="a-add-${gi}"><option value="">Choose</option>${names.map(n => `<option>${esc(n)}</option>`).join("")}</select></label></div><button type="button" class="ghost sm" data-addp="${gi}">Add to ${esc(g.label)}</button>`}</fieldset>`;
     }).join("")}</div><div class="row-btns"><button type="button" class="ghost" id="a-addg">Add a foursome</button>${E.groups.length > 1 ? `<button type="button" class="ghost" id="a-delg">Remove the last foursome</button>` : ""}</div>`;
   }
-  if (tab === "standings") b.innerHTML = `<div class="fg">${fld("a-lfmt", "Season format", draft.league.format)}${fld("a-lnote", "Note under the table", draft.league.note)}${fld("a-lurl", "Squabbit league link", draft.league.url, "url", 'inputmode="url"')}${fld("a-lcode", "League invite code", draft.league.code)}</div>
+  if (tab === "standings") b.innerHTML = `<div class="fg">${fld("a-lfmt", "Season format", draft.league.format)}${fld("a-lnote", "Note under the table", draft.league.note)}</div>
  <label class="f"><span>Points, one player per line: <i>Name, points</i>. Order doesn't matter; the site sorts it.</span><textarea id="a-st" rows="14">${esc(draft.standings.map(x => `${x[0]}, ${x[1]}`).join("\n"))}</textarea></label>
  ${(() => { const pp = pendingPoints(); const k = Object.keys(pp); return draft.event.pointsDone ? `<p class="hint">Points from ${esc(draft.event.name)} are already in the list above.</p>` : k.length ? `<div class="card"><p class="hint"><b>Points from ${esc(draft.event.name)} (net, worked out automatically):</b> ${k.map(n => `${esc(n)} ${pp[n]}`).join(" · ")}. The public standings already show them. They're added to the list above for good when you start the next event, or now:</p><button type="button" class="ghost" id="a-addpts">Add them to the list now</button></div>` : `<p class="hint">Season points: top four by net score get 10, 7, 5 and 3, ties split. The site works them out once an event is over; you can change any number here.</p>`; })()}`;
   if (tab === "results") b.innerHTML = `<p class="hint">One line per finisher: <i>Position, Name, Score</i>, like <i>T5, Marc Novas, +14</i>. For team events tick Team event, write each team as <i>1, South, -15</i> and its players under it starting with a dash: <i>- Alex Pearson, +2</i>.</p><button type="button" class="ghost" id="a-addr">Add an event</button><div id="res-ed">${draft.results.map((r, i) => `<fieldset class="card"><legend>${esc(r.t)}</legend><div class="fg">
