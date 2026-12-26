@@ -337,8 +337,7 @@ function renderTest() {
   <div class="gfacts"><div><span>Course</span><b>${esc(TEST.course)}</b></div><div><span>Date</span><b>${new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}</b></div><div><span>Par</span><b>${P.reduce((a, b) => a + b, 0)}</b></div></div>
   ${TEST.groups.map((g, gi) => `<div class="test-grp"><div class="ghead"><div><h3>${esc(g.label)}</h3><p class="lead">${esc(g.time)}</p></div></div>
     <div class="gplayers">${g.players.map(n => { const r = rows.find(x => x.name === n); return `<div class="gp"><span class="ball on"></span><span class="n">${esc(n)}<small>Course handicap ${hcpOf(n, tee)}</small></span>${r && r.thru ? `<span class="gs"><b${r.netToPar < 0 ? ' class="u"' : ""}>${par(r.netToPar)}</b><small>Net · ${r.thru === 18 ? "F" : "Thru " + r.thru}</small></span>` : ""}</div>`; }).join("")}</div>
-    <button type="button" class="start" data-test="${gi}">${g.players.some(n => rows.find(x => x.name === n)) ? "Continue test round" : "Start test round"}</button>
-    ${strokeTable(g.players, tee)}</div>`).join("")}
+    <button type="button" class="start" data-test="${gi}">${g.players.some(n => rows.find(x => x.name === n)) ? "Continue test round" : "Start test round"}</button></div>`).join("")}
   ${rows.length ? `<h3>Test leaderboard (net)</h3><ol class="test-lb">${rows.map(x => `<li><span>${esc(x.pos)}</span><b>${esc(x.name)}</b><span>Net ${par(x.netToPar)}</span><small>Gross ${par(x.toPar)} · ${x.thru === 18 ? "F" : "Thru " + x.thru}</small></li>`).join("")}</ol>` : ""}
   <button type="button" class="ghost" data-testreset="1">Clear test scores</button>`;
   return TEST.name;
@@ -373,8 +372,7 @@ function renderGroup(gi) {
   <div class="gfacts"><div><span>Course</span><b>${esc(E.course || "To be picked")}</b></div><div><span>Date</span><b>${/^\d{4}-\d{2}-\d{2}$/.test(E.date || "") ? dt(E.date).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "TBD"}</b></div><div><span>Par</span><b>${P.reduce((a, b) => a + b, 0)}</b></div></div>
   <div class="gplayers">${players}</div>
   <p class="tee-status" id="grp-status" role="status"></p>
-  <div class="gstart">${start}</div>
-  ${strokeTable(signups.filter(x => x.group_idx === gi).sort((a, b) => a.slot_idx - b.slot_idx).map(x => x.name), (store.get(cardKey()) || {}).tee || (TEES(E)[0] || {}).name)}`;
+  <div class="gstart">${start}</div>`;
   return `${g.label} · ${E.name || "Event"}`;
 }
 
