@@ -95,23 +95,34 @@ const par = v => v === null || v === undefined ? "–" : v === 0 ? "E" : (v > 0 
 
 async function loadScores() {
   if (!sb || !D) { scores = []; return; }
-  const { data, error } = await sb.from("scores").select("name,hole,strokes").eq("event_id", D.event.date);
+  const { data, error } = await sb.from("scores").select("name,hole,strokes,tee").eq("event_id", D.event.date);
   if (!error) scores = data || [];
 }
 
 /* ---------- leaderboard ---------- */
 const PARS = E => Array.isArray(E.pars) && E.pars.length === 18 ? E.pars.map(Number) : Array(18).fill(4);
 const SI = E => Array.isArray(E.si) && E.si.length === 18 ? E.si.map(Number) : Array.from({ length: 18 }, (_, i) => i + 1);
-const hcpOf = name => { const r = (D.roster || []).find(x => x[0] === name); return r ? Math.round(Number(r[1]) || 0) : 0; };
+const TEES = E => (Array.isArray(E.tees) ? E.tees : []).filter(t => t && t.name);
+const teeOf = (E, name) => TEES(E).find(t => t.name === name) || null;
+// course handicap from the roster's handicap index: index × slope ÷ 113 + (rating − par) for the player's tees
+const hcpOf = (name, tee) => {
+  const r = (D.roster || []).find(x => x[0] === name), idx = r ? Number(r[1]) || 0 : 0, t = teeOf(D.event, tee);
+  if (!t || !t.slope || !t.rating) return Math.round(idx);
+  return Math.round(idx * Number(t.slope) / 113 + Number(t.rating) - PARS(D.event).reduce((a, b) => a + b, 0));
+};
+// classic scorecard marks: circle for birdie, two for eagle, box for bogey, two for double or worse
+const mark = (v, p) => { if (!v) return ""; const d = v - p; return d <= -2 ? "e2" : d === -1 ? "e1" : d === 1 ? "b1" : d >= 2 ? "b2" : ""; };
+const sym = (v, p) => v ? `<span class="sym ${mark(v, p)}">${v}</span>` : "·";
 // strokes a player gets on a hole: their handicap spread over the holes by stroke index
 const getsOn = (h, si) => h >= 0 ? Math.floor(h / 18) + (si <= h % 18 ? 1 : 0) : -(Math.floor(-h / 18) + (19 - si <= -h % 18 ? 1 : 0));
 function board(E, list) {
   const P = PARS(E), S = SI(E), by = new Map();
-  list.forEach(x => { if (!by.has(x.name)) by.set(x.name, {}); by.get(x.name)[x.hole] = x.strokes; });
+  const teeBy = {};
+  list.forEach(x => { if (!by.has(x.name)) by.set(x.name, {}); by.get(x.name)[x.hole] = x.strokes; if (x.tee) teeBy[x.name] = x.tee; });
   return [...by.entries()].map(([name, card]) => {
-    const h = hcpOf(name); let gross = 0, par = 0, net = 0, thru = 0;
+    const tee = teeBy[name] || "", h = hcpOf(name, tee); let gross = 0, par = 0, net = 0, thru = 0;
     for (let i = 1; i <= 18; i++) if (card[i]) { thru++; gross += card[i]; par += P[i - 1]; net += card[i] - getsOn(h, S[i - 1]); }
-    return { name, card, hcp: h, thru, gross, toPar: gross - par, netToPar: net - par };
+    return { name, card, tee, hcp: h, thru, gross, toPar: gross - par, netToPar: net - par };
   });
 }
 function ranked(rows, key) {
@@ -127,9 +138,9 @@ function renderBoard(days) {
   }
   $("lb-body").innerHTML = `<ol class="lbl">${rows.map(x => {
     const open = lbOpen.has(x.name);
-    const card = open ? `<div class="mini"><table><tr><th>Hole</th>${P.map((_, i) => `<th>${i + 1}</th>`).join("")}</tr><tr><th>Par</th>${P.map(p => `<td>${p}</td>`).join("")}</tr><tr><th>Score</th>${P.map((p, i) => { const v = x.card[i + 1]; return `<td class="${v ? v < p ? "u" : v > p ? "o" : "" : ""}">${v || "·"}</td>`; }).join("")}</tr></table><span>Gross ${x.gross}${lbNet ? ` · handicap ${x.hcp}` : ""}</span></div>` : "";
+    const card = open ? `<div class="mini"><table><tr><th>Hole</th>${P.map((_, i) => `<th>${i + 1}</th>`).join("")}</tr><tr><th>Par</th>${P.map(p => `<td>${p}</td>`).join("")}</tr><tr><th>Score</th>${P.map((p, i) => `<td>${sym(x.card[i + 1], p)}</td>`).join("")}</tr></table><span>Gross ${x.gross}${x.tee ? ` · ${esc(x.tee)} tees` : ""}${lbNet ? ` · course handicap ${x.hcp}` : ""}</span></div>` : "";
     return `<li><button type="button" class="lbr" data-who="${esc(x.name)}" aria-expanded="${open}"><span class="p">${esc(x.pos)}</span><span class="n">${esc(x.name)}</span><span class="t">${x.thru === 18 ? "F" : "Thru " + x.thru}</span><span class="s">${par(x[key])}</span></button>${card}</li>`;
-  }).join("")}</ol><p class="off" style="font-size:13px;margin:6px 0 0">${lbNet ? "Net uses each player's handicap index from the roster, rounded. " : ""}Tap a name for their scorecard.</p>`;
+  }).join("")}</ol><p class="off" style="font-size:13px;margin:6px 0 0">${lbNet ? "Net uses each player's course handicap from their roster index and tees. " : ""}Tap a name for their scorecard.</p>`;
 }
 $("lb-gross").addEventListener("click", () => { lbNet = false; renderBoard(evDays()); });
 $("lb-net").addEventListener("click", () => { lbNet = true; renderBoard(evDays()); });
@@ -285,9 +296,10 @@ $("pick-form").addEventListener("submit", async e => {
 const cardKey = () => `tt-card-${D.event.date}`, qKey = () => `tt-q-${D.event.date}`;
 let scHole = 1, sending = false, practice = false, prac = {};
 const queue = () => store.get(qKey()) || {};
-const myVal = (name, hole) => { if (practice) return prac[`${name}|${hole}`] ?? null; const q = queue(), k = `${name}|${hole}`; if (k in q) return q[k]; const r = scores.find(x => x.name === name && x.hole === hole); return r ? r.strokes : null; };
+const myVal = (name, hole) => { if (practice) return prac[`${name}|${hole}`] ?? null; const q = queue(), k = `${name}|${hole}`; if (k in q) return q[k].v; const r = scores.find(x => x.name === name && x.hole === hole); return r ? r.strokes : null; };
 function scCard() {
   const c = store.get(cardKey()) || { g: null, extra: [] };
+  if (!c.tee || !teeOf(D.event, c.tee)) c.tee = (TEES(D.event)[0] || {}).name || "";
   const fromSheet = c.g === null ? [] : signups.filter(x => x.group_idx === c.g).sort((a, b) => a.slot_idx - b.slot_idx).map(x => x.name);
   return { ...c, names: [...new Set([...fromSheet, ...(c.extra || [])])].slice(0, 6) };
 }
@@ -301,22 +313,28 @@ function drawScorer() {
   $("sc-h").textContent = practice ? "Practice scorecard" : `${E.name || "Enter scores"}`;
   const field = fieldList().filter(n => !c.names.includes(n)).sort((a, x) => a.localeCompare(x));
   const setup = `<div class="sc-setup">
+    ${TEES(E).length ? `<div class="f"><span>Tees your group plays</span><div class="tees">${TEES(E).map(t => `<button type="button" data-tee="${esc(t.name)}" aria-pressed="${c.tee === t.name}" class="ghost">${esc(t.name)}<small>${t.yards ? t.yards.reduce((a, b) => a + b, 0) + " yds" : ""}</small></button>`).join("")}</div></div>` : ""}
     <label class="f"><span>Your foursome</span><select id="sc-g"><option value="">Choose</option>${E.groups.map((g, gi) => `<option value="${gi}"${c.g === gi ? " selected" : ""}>${esc(g.label)}${g.time ? `, ${esc(g.time)}` : ""}</option>`).join("")}</select></label>
     ${isAdmin || practice ? "" : `<label class="f"><span>Group code (from the group chat)</span><input id="sc-code" value="${esc(code || "")}" autocomplete="off" autocapitalize="off"></label>`}
     <label class="f"><span>Add a player who isn't on the tee sheet</span><select id="sc-add"><option value="">Choose</option>${field.map(n => `<option>${esc(n)}</option>`).join("")}</select></label>
   </div>`;
   if (!c.names.length) { b.innerHTML = setup + `<p class="hint">Pick your foursome to load its players from the tee sheet, or add players one by one.</p>`; scStatus(); return; }
   const holeTot = n => { let t = 0, k = 0; for (let i = 1; i <= 18; i++) { const v = myVal(n, i); if (v) { t += v - P[i - 1]; k++; } } return k ? `${par(t)} thru ${k}` : "No holes yet"; };
-  b.innerHTML = `<div class="sc-hole"><button type="button" class="ghost" id="sc-prev" ${scHole === 1 ? "disabled" : ""} aria-label="Previous hole">‹</button><div><b>Hole ${scHole}</b><span>Par ${P[scHole - 1]}</span></div><button type="button" class="ghost" id="sc-next" ${scHole === 18 ? "disabled" : ""} aria-label="Next hole">›</button></div>
+  b.innerHTML = `<div class="sc-hole"><button type="button" class="ghost" id="sc-prev" ${scHole === 1 ? "disabled" : ""} aria-label="Previous hole">‹</button><div><b>Hole ${scHole}</b><span>${(() => { const t = teeOf(E, c.tee); const y = t && t.yards ? t.yards[scHole - 1] : null; return `${y ? `${y} yards · ` : ""}Par ${P[scHole - 1]}${t ? ` · ${esc(t.name)} tees` : ""}`; })()}</span></div><button type="button" class="ghost" id="sc-next" ${scHole === 18 ? "disabled" : ""} aria-label="Next hole">›</button></div>
   <div class="sc-dots">${P.map((_, i) => { const done = c.names.every(n => myVal(n, i + 1)); return `<button type="button" data-hole="${i + 1}" class="${i + 1 === scHole ? "on" : ""}${done ? " done" : ""}" aria-label="Hole ${i + 1}">${i + 1}</button>`; }).join("")}</div>
-  <div class="sc-players">${c.names.map(n => { const v = myVal(n, scHole); return `<div class="sc-p"><div><b>${esc(n)}</b><span>${holeTot(n)}</span></div><div class="step"><button type="button" class="ghost" data-dn="${esc(n)}" aria-label="One less for ${esc(n)}">−</button><output class="${v ? v < P[scHole - 1] ? "u" : v > P[scHole - 1] ? "o" : "" : "none"}">${v || "–"}</output><button type="button" class="ghost" data-up="${esc(n)}" aria-label="One more for ${esc(n)}">+</button></div>${v ? `<button type="button" class="linkbtn dark" data-clr="${esc(n)}">Clear</button>` : ""}${(c.extra || []).includes(n) ? `<button type="button" class="linkbtn dark" data-unadd="${esc(n)}">Remove</button>` : ""}</div>`; }).join("")}</div>
-  <p class="hint">Tap + once to start at par.${practice ? "" : " Scores save as you go."}</p>
+  <div class="sc-players">${c.names.map(n => { const v = myVal(n, scHole), p = P[scHole - 1];
+    const opts = [p - 2, p - 1, p, p + 1, p + 2, p + 3].filter(x => x >= 1);
+    if (v && !opts.includes(v)) opts.push(v);
+    return `<div class="sc-p"><div class="who"><b>${esc(n)}</b><span>${holeTot(n)}</span></div>
+    <div class="chips" role="group" aria-label="Score for ${esc(n)} on hole ${scHole}">${opts.sort((a, x) => a - x).map(o => `<button type="button" class="chip${o === v ? " on" : ""}${o === p ? " par" : ""}" data-set="${o}" data-who="${esc(n)}" aria-pressed="${o === v}"><span class="sym ${mark(o, p)}">${o}</span></button>`).join("")}<button type="button" class="chip more" data-up="${esc(n)}" aria-label="One more stroke for ${esc(n)}">+</button></div>
+    <div class="row-btns">${v ? `<button type="button" class="linkbtn dark" data-clr="${esc(n)}">Clear</button>` : ""}${(c.extra || []).includes(n) ? `<button type="button" class="linkbtn dark" data-unadd="${esc(n)}">Remove</button>` : ""}</div></div>`; }).join("")}</div>
+  <p class="hint">Tap each player's score. Par is in the middle, so a bogey is one to the right. + goes past the last box.${practice ? "" : " Scores save as you go."}</p>
   <details class="sc-more"><summary>Foursome, code and players</summary>${setup}</details>`;
   scStatus();
 }
 function setScore(name, hole, val) {
   if (practice) { prac[`${name}|${hole}`] = val; drawScorer(); return; }
-  const q = queue(); q[`${name}|${hole}`] = val; store.set(qKey(), q);
+  const q = queue(); q[`${name}|${hole}`] = { v: val, t: scCard().tee || "" }; store.set(qKey(), q);
   drawScorer(); flush();
 }
 async function flush() {
@@ -325,17 +343,17 @@ async function flush() {
     let q = queue();
     for (const k of Object.keys(q)) {
       const [name, hole] = [k.slice(0, k.lastIndexOf("|")), +k.slice(k.lastIndexOf("|") + 1)];
-      const val = q[k];
-      const { error } = await sb.rpc("post_score", { p_code: store.get("tt-code") || "", p_event: D.event.date, p_name: name, p_hole: hole, p_strokes: val });
+      const ent = q[k] && typeof q[k] === "object" ? q[k] : { v: q[k], t: "" }, val = ent.v;
+      const { error } = await sb.rpc("post_score", { p_code: store.get("tt-code") || "", p_event: D.event.date, p_name: name, p_hole: hole, p_strokes: val, p_tee: ent.t || null });
       if (error) {
         const m = String(error.message || "");
         if (m.includes("wrong_code")) { $("sc-status").textContent = "That group code isn't right, so scores aren't saving. Fix it under Foursome, code and players."; sending = false; return; }
         if (m.includes("wrong_event") || m.includes("not_in_field")) { q = queue(); delete q[k]; store.set(qKey(), q); $("sc-status").textContent = `Couldn't save ${name}'s score: they're not in this event's field.`; continue; }
         break; // probably offline: keep the rest for later
       }
-      q = queue(); if (q[k] === val) { delete q[k]; store.set(qKey(), q); }
+      q = queue(); if (q[k] && q[k].v === val) { delete q[k]; store.set(qKey(), q); }
       const i = scores.findIndex(x => x.name === name && x.hole === hole);
-      if (val === null) { if (i >= 0) scores.splice(i, 1); } else if (i >= 0) scores[i].strokes = val; else scores.push({ name, hole, strokes: val });
+      if (val === null) { if (i >= 0) scores.splice(i, 1); } else if (i >= 0) scores[i].strokes = val; else scores.push({ name, hole, strokes: val, tee: ent.t || null });
     }
   } finally { sending = false; }
   if (!$("sc").hidden) { drawScorer(); } renderBoard(evDays());
@@ -364,7 +382,9 @@ $("sc").addEventListener("click", e => {
   if (b.id === "sc-prev" && scHole > 1) { scHole--; drawScorer(); }
   else if (b.id === "sc-next" && scHole < 18) { scHole++; drawScorer(); }
   else if (b.dataset.hole) { scHole = +b.dataset.hole; drawScorer(); }
-  else if (b.dataset.up) { const v = myVal(b.dataset.up, scHole); setScore(b.dataset.up, scHole, v ? Math.min(20, v + 1) : P[scHole - 1]); }
+  else if (b.dataset.set) setScore(b.dataset.who, scHole, +b.dataset.set);
+  else if (b.dataset.tee) { const c = store.get(cardKey()) || { g: null, extra: [] }; c.tee = b.dataset.tee; store.set(cardKey(), c); drawScorer(); }
+  else if (b.dataset.up) { const v = myVal(b.dataset.up, scHole); setScore(b.dataset.up, scHole, Math.min(20, Math.max(v || 0, P[scHole - 1] + 3) + 1)); }
   else if (b.dataset.dn) { const v = myVal(b.dataset.dn, scHole); setScore(b.dataset.dn, scHole, v ? Math.max(1, v - 1) : P[scHole - 1]); }
   else if (b.dataset.clr) setScore(b.dataset.clr, scHole, null);
   else if (b.dataset.unadd) { const c = store.get(cardKey()) || { g: null, extra: [] }; c.extra = (c.extra || []).filter(x => x !== b.dataset.unadd); store.set(cardKey(), c); drawScorer(); }

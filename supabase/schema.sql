@@ -208,3 +208,8 @@ grant delete on public.scores to authenticated;
 do $$ begin
   begin alter publication supabase_realtime add table public.scores; exception when duplicate_object then null; end;
 end $$;
+
+-- tees for live scoring: the tees each score was played from, used for course handicaps
+alter table public.scores add column if not exists tee text;
+-- post_score(p_code, p_event, p_name, p_hole, p_strokes, p_tee): same checks as above, and saves the tees.
+-- (Applied to the live database as the "scores_tee" migration.)

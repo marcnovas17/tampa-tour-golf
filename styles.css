@@ -252,3 +252,27 @@ button:disabled{opacity:.5;cursor:default}
 .step output.u{color:var(--acc)}.step output.o{color:var(--flag)}
 .linkbtn.dark{color:var(--soft);min-height:32px;justify-self:start}
 .sc-more summary{cursor:pointer;font-weight:700;color:var(--soft);min-height:44px;display:flex;align-items:center}
+
+/* scorecard marks and score chips */
+.sym{display:inline-grid;place-items:center;min-width:1.9em;height:1.9em;line-height:1;font-weight:700;position:relative}
+.sym.e1{border:1.5px solid currentColor;border-radius:50%}
+.sym.e2{border:1.5px solid currentColor;border-radius:50%;box-shadow:0 0 0 2px var(--sym-bg,transparent),0 0 0 3.5px currentColor}
+.sym.b1{border:1.5px solid currentColor}
+.sym.b2{border:1.5px solid currentColor;box-shadow:0 0 0 2px var(--sym-bg,transparent),0 0 0 3.5px currentColor}
+.mini{--sym-bg:#0f4229}
+.mini td{padding:5px 7px}
+.mini .sym{min-width:1.7em;height:1.7em;font-size:12px}
+.mini .sym.e1,.mini .sym.e2{color:var(--gold)}
+.mini .sym.b1,.mini .sym.b2{color:#ffb3a8}
+.sc-p{grid-template-columns:1fr}
+.sc-p .who{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.chips{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.chip{--sym-bg:var(--bg);min-height:54px;padding:0;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:12px;font-size:20px}
+.chip.par{border-width:2px;border-color:var(--soft)}
+.chip.on{--sym-bg:var(--green);background:var(--green);color:#fff;border-color:var(--green)}
+.chip.more{color:var(--soft);font-size:24px}
+.tees{display:flex;gap:8px}
+.tees button{flex:1;display:grid;justify-items:center;gap:0;min-height:52px;font-size:16px}
+.tees button small{font-size:12px;font-weight:400;color:var(--soft)}
+.tees button[aria-pressed=true]{background:var(--green);color:#fff;border-color:var(--green)}
+.tees button[aria-pressed=true] small{color:#d6e6db}
