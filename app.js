@@ -160,25 +160,22 @@ function render() {
   const news = String(D.announcement || "").trim();
   $("news").hidden = !news; $("news-text").textContent = news;
   const cal = days >= 0 ? icsHref(E) : "";
-  $("hero-sub").textContent = `Our golf group's tournaments around Tampa Bay. ${D.roster.length} players chasing the ${D.league.format || "season title"}. Pick your tee time, follow the scores live, see who's leading.`;
-  $("next").innerHTML = days >= 0
-    ? `<small>Next event · ${esc(E.name)}</small><strong>${longDate}</strong><span>${E.course ? esc(E.course) : sl.length ? `Course to be picked: ${esc(sl.join(", "))} are on the shortlist.` : "Course to be picked."}</span><div class="count"><div><b>${days}</b><i>${days === 1 ? "day" : "days"} to go</i></div><div><b>${signups.length}/${total}</b><i>tee spots picked</i></div></div><a href="#teesheet">${me ? "See your tee time" : "Pick your tee time"}</a>${cal ? `<a href="${cal}" download="tampa-tour-${esc(E.date)}.ics" class="cal">Add to my calendar</a>` : ""}<a href="#live" style="background:var(--green);color:#fff">Live leaderboard</a>`
-    : `<small>Next event</small><strong>Coming soon</strong><span>The next date goes out in the group chat.</span>`;
+  $("hero-sub").textContent = `Our golf group's tournaments around Tampa Bay. ${D.roster.length} players chasing the ${D.league.format || "season title"}. Pick your tee time, keep score live, see who's leading.`;
+  $("next").innerHTML = `<div class="hero-btns"><a href="#/events">Events and tee times</a><a href="#/standings" class="alt">Standings</a></div>`;
+  $("ev-h").textContent = E.name || "Next event";
+  $("ev-cal").innerHTML = cal ? `<a href="${cal}" download="tampa-tour-${esc(E.date)}.ics">Add to my calendar</a>` : "";
   $("ev-lead").textContent = days >= 0 ? `${E.name} on ${longDate}. ${E.field || ""}` : "The next event will be posted here soon.";
   $("ev-facts").innerHTML = `<div class="fact"><span>Date</span><b>${longDate}</b></div>
 <div class="fact"><span>Course</span><div><b>${esc(course)}</b>${!E.course && sl.length ? `<div class="short">${sl.map(c => `<span>${esc(c)}</span>`).join("")}</div>` : ""}</div></div>
 <div class="fact"><span>Tee times</span><b>${esc(E.teeNote || "See the tee sheet")}</b></div>
 <div class="fact"><span>Field</span><b>${E.groups.length} foursome${E.groups.length === 1 ? "" : "s"}, up to ${total} players</b></div>
 ${inList.length ? `<div class="fact"><span>Who's in</span><b>${inList.length} confirmed</b></div>` : ""}
-<div class="fact"><span>Scoring</span><div><b>Live on this site</b><br><a href="#live">See the leaderboard</a></div></div>`;
+<div class="fact"><span>Scoring</span><div><b>Live on this site</b><br>Open your foursome below and tap Start round.</div></div>`;
   const hcpIdx = n => { const r = (D.roster || []).find(x => x[0] === n); return r && r[1] !== "" && r[1] != null && !isNaN(Number(r[1])) ? Number(r[1]) : null; };
   const spotOf = n => { const x = signups.find(y => y.name === n); if (!x) return ""; const g = E.groups[x.group_idx]; return g ? (g.time || g.label) : ""; };
   const field = [...inList].sort((a, b) => a.split(" ").slice(-1)[0].localeCompare(b.split(" ").slice(-1)[0]) || a.localeCompare(b));
   $("ev-field").hidden = !field.length;
   $("ev-field").innerHTML = field.length ? `<table class="ftab"><caption>The field</caption><thead><tr><th scope="col">Player</th><th scope="col">Handicap</th><th scope="col">Tee time</th></tr></thead><tbody>${field.map(n => { const h = hcpIdx(n), t = spotOf(n); return `<tr><th scope="row">${esc(n)}</th><td>${h === null ? "" : h.toFixed(1)}</td><td class="${t ? "" : "open"}">${t ? esc(t) : "Not picked"}</td></tr>`; }).join("")}</tbody></table>` : "";
-  const up = (D.schedule || []).filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(x.date) && x.date >= today && x.date !== E.date).sort((a, b) => a.date.localeCompare(b.date));
-  $("sched").hidden = !up.length;
-  $("sched-list").innerHTML = up.map(x => `<li><b>${esc(dt(x.date).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" }))}</b><span>${esc(x.name || "Tournament")}${x.course ? ` · ${esc(x.course)}` : ""}</span></li>`).join("");
 
   const canJoin = !!sb && days >= 0 && !me;
   $("groups").innerHTML = E.groups.map((g, gi) => {
@@ -191,9 +188,9 @@ ${inList.length ? `<div class="fact"><span>Who's in</span><b>${inList.length} co
       }
       return `<div class="slot"><span class="ball"></span><span class="n open">Open</span>${canJoin ? `<button type="button" class="join-btn" data-g="${gi}" data-s="${si}">Join</button>` : ""}</div>`;
     }).join("");
-    return `<div class="grp${g.maybe ? " maybe" : ""}"><h3>${esc(g.label)}<small>${n}/4${g.maybe ? " · if we fill it" : ""}</small></h3><div class="tt">${g.time ? esc(g.time) : "Tee time TBD"}</div>${slots}</div>`;
+    return `<div class="grp${g.maybe ? " maybe" : ""}"><a class="grp-link" href="#/event/g/${gi}"><h3>${esc(g.label)}<small>${n}/4${g.maybe ? " · if we fill it" : ""}</small></h3><div class="tt">${g.time ? esc(g.time) : "Tee time TBD"}<span>Open ›</span></div></a>${slots}</div>`;
   }).join("");
-  $("tee-sub").textContent = !sb ? "Tee time picks open soon." : days < 0 ? "Tee times for the next event will show here." : me ? `You're in, ${me.name}. Tap Leave if you need to switch groups.` : "Tap Join on an open spot to pick your tee time and group.";
+  $("tee-sub").textContent = !sb ? "Tee time picks open soon." : days < 0 ? "Tee times for the next event will show here." : me ? `You're in, ${me.name}. Tap Leave if you need to switch groups.` : "Tap Join on an open spot to pick your tee time, or open a foursome to keep score.";
 
   $("sq-backup").innerHTML = sq ? `Backup: the event is also set up in Squabbit. <a href="${esc(sq)}" target="_blank" rel="noopener" style="color:#fff">Open it in Squabbit</a>${code}.` : "";
   $("sc-open").hidden = !(sb && (days === 0 || isAdmin));
@@ -218,19 +215,11 @@ ${inList.length ? `<div class="fact"><span>Who's in</span><b>${inList.length} co
   $("st-zero").textContent = zero.length ? `T${ranked.length + 1} on 0 points: ${zero.map(x => x[0]).join(", ")}.` : "";
   $("st-note").textContent = D.league.note || "";
 
-  // results
   const R = D.results;
-  $("res-lead").textContent = R.length ? `${words[R.length] || R.length} event${R.length === 1 ? "" : "s"} so far this season. Scores are to par, one round each.` : "Results will be posted here after each event.";
-  $("res").innerHTML = R.map(r => {
-    const meta = [r.fmt, r.n ? r.n + " players" : "", r.course].filter(Boolean).map(esc).join(" · ");
-    const first = r.rows.find(x => x[0]);
-    const win = first ? (r.teams ? `Team ${esc(first[1])}, ${esc(first[2])}` : `${esc(first[1])}, ${esc(first[2])}`) : "Coming soon";
-    const body = r.rows.map((x, i) => r.teams
-      ? (x[0] ? `<li class="lb-team${i ? "" : " w"}"><span>${esc(x[0])}</span><span>Team ${esc(x[1])}</span><span>${esc(x[2])}</span></li>` : `<li class="lb-sub"><span></span><span>${esc(x[1])}</span><span>${esc(x[2])}</span></li>`)
-      : `<li${i ? "" : ' class="w"'}><span>${esc(x[0])}</span><span>${esc(x[1])}</span><span>${esc(x[2])}</span></li>`).join("");
-    return `<div><small>${esc(r.date || "Date to be added")}</small><b>${esc(r.t)}</b>${meta}<span class="champ">Winner: ${win}</span>${body ? `<ol class="lb">${body}</ol>` : ""}${r.more ? `<span class="note" style="display:block;margin-top:8px">${esc(r.more)}</span>` : ""}</div>`;
-  }).join("");
-
+  renderEvents(days, total);
+  $("tile-events").textContent = days >= 0 ? `Next up: ${E.name}, ${dt(E.date).toLocaleDateString("en-US", { month: "short", day: "numeric" })}. Tee times and live scoring.` : "Upcoming tournaments, tee times and past results.";
+  $("tile-stand").textContent = ranked.length ? `${ranked[0][0]} leads with ${ranked[0][1]} points.` : "The season race and stats.";
+  $("tile-roster").textContent = `${D.roster.length} players and their handicaps.`;
   // roster
   const RO = [...D.roster].sort((a, b) => a[1] - b[1]);
   $("rost-lead").textContent = `All ${RO.length} players, by handicap index.`;
@@ -240,13 +229,126 @@ ${inList.length ? `<div class="fact"><span>Who's in</span><b>${inList.length} co
   $("stats-lead").textContent = ST.length ? `Every player's season across the ${words[indiv] ? words[indiv].toLowerCase() : indiv} stroke play event${indiv === 1 ? "" : "s"}, sorted by average score to par.` : "Stats show up here once results are posted.";
   $("stats-t").innerHTML = ST.length ? `<thead><tr><th scope="col">Player</th><th scope="col">Events</th><th scope="col">Avg</th><th scope="col">Low</th><th scope="col">Best finish</th><th scope="col">Wins</th><th scope="col">Top 3</th></tr></thead><tbody>${ST.map(p => `<tr><th scope="row">${esc(p.name)}</th><td>${p.n}</td><td>${par(p.avg)}</td><td>${par(p.low)}</td><td>${p.best ? esc(p.best.label) : "–"}</td><td>${p.wins || "–"}</td><td>${p.top3 || "–"}</td></tr>`).join("")}</tbody>` : "";
   $("stats-note").textContent = R.some(r => r.teams) ? "Team events count toward the standings but not these stats." : "";
+  renderRoute();
+}
+
+/* ---------- pages ---------- */
+const VIEWS = { home: "Tampa Tour", events: "Events", event: "", group: "", past: "", upcoming: "", standings: "Standings", roster: "Roster" };
+const LEGACY = { "#event": "#/event", "#teesheet": "#/event", "#live": "#/event", "#results": "#/events", "#standings": "#/standings", "#stats": "#/standings", "#roster": "#/roster", "#join": "#/" };
+function parseRoute() {
+  const h = location.hash || "#/";
+  if (LEGACY[h]) { history.replaceState(null, "", LEGACY[h]); return parseRoute(); }
+  const p = h.replace(/^#\/?/, "").split("/").filter(Boolean);
+  if (!p.length) return { v: "home" };
+  if (p[0] === "event" && p[1] === "g" && /^\d+$/.test(p[2] || "")) return { v: "group", g: +p[2] };
+  if (p[0] === "event") return { v: "event" };
+  if (p[0] === "past" && /^\d+$/.test(p[1] || "")) return { v: "past", i: +p[1] };
+  if (p[0] === "upcoming" && /^\d{4}-\d{2}-\d{2}$/.test(p[1] || "")) return { v: "upcoming", date: p[1] };
+  return VIEWS[p[0]] !== undefined ? { v: p[0] } : { v: "home" };
+}
+let lastView = "";
+function showView(r) {
+  document.querySelectorAll("[data-view]").forEach(el => el.classList.toggle("offv", !el.dataset.view.split(" ").includes(r.v)));
+  const tabOf = { home: "home", events: "events", event: "events", group: "events", past: "events", upcoming: "events", standings: "standings", roster: "roster" }[r.v];
+  document.querySelectorAll("[data-nav]").forEach(a => a.dataset.nav === tabOf ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+}
+function renderRoute() {
+  const r = parseRoute();
+  showView(r);
+  if (!D) return;
+  let title = VIEWS[r.v];
+  if (r.v === "event") title = D.event.name || "Event";
+  if (r.v === "group") title = renderGroup(r.g);
+  if (r.v === "past") title = renderPast(r.i);
+  if (r.v === "upcoming") title = renderUpcoming(r.date);
+  document.title = title && title !== "Tampa Tour" ? `${title} · Tampa Tour` : "Tampa Tour";
+  const key = location.hash;
+  if (key !== lastView) { lastView = key; scrollTo({ top: 0, behavior: "instant" }); }
+}
+addEventListener("hashchange", renderRoute);
+showView(parseRoute());
+
+const mon = d => dt(d).toLocaleDateString("en-US", { month: "short" }).toUpperCase();
+const dayN = d => dt(d).getDate();
+const dateBadge = d => /^\d{4}-\d{2}-\d{2}$/.test(d || "") ? `<span class="dbadge"><small>${mon(d)}</small><b>${dayN(d)}</b></span>` : `<span class="dbadge"><small>TBD</small><b>–</b></span>`;
+const parseLong = s => { const t = Date.parse(s); if (isNaN(t)) return ""; const x = new Date(t); return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`; };
+function renderEvents(days, total) {
+  const E = D.event, items = [];
+  const live = days === 0;
+  if (days >= 0) items.push(`<a class="ecard" href="#/event">${dateBadge(E.date)}<span class="ebody"><b>${esc(E.name)}</b><span>${esc(E.course || "Course to be picked")}${E.groups.length ? ` · ${signups.length}/${total} tee spots picked` : ""}</span></span><span class="epill${live ? " live" : ""}">${live ? "Live" : days === 1 ? "Tomorrow" : `In ${days} days`}</span><i aria-hidden="true">›</i></a>`);
+  (D.schedule || []).filter(x => x && /^\d{4}-\d{2}-\d{2}$/.test(x.date) && x.date >= today && x.date !== E.date).sort((a, b) => a.date.localeCompare(b.date))
+    .forEach(x => items.push(`<a class="ecard" href="#/upcoming/${esc(x.date)}">${dateBadge(x.date)}<span class="ebody"><b>${esc(x.name || "Tournament")}</b><span>${esc(x.course || "Course to be picked")}</span></span><span class="epill soft">Scheduled</span><i aria-hidden="true">›</i></a>`));
+  $("ev-up").innerHTML = items.length ? items.join("") : `<p class="hint">The next event will be posted here soon.</p>`;
+  const past = [];
+  if (days < 0 && /^\d{4}-\d{2}-\d{2}$/.test(E.date || "") && scores.length && !D.results.some(r => r.t === E.name && parseLong(r.date) === E.date))
+    past.push(`<a class="ecard" href="#/event">${dateBadge(E.date)}<span class="ebody"><b>${esc(E.name)}</b><span>${esc(E.course || "")} · Final scores</span></span><i aria-hidden="true">›</i></a>`);
+  D.results.map((r, i) => ({ r, i, d: parseLong(r.date) })).sort((a, b) => (b.d || "").localeCompare(a.d || "") || b.i - a.i).forEach(({ r, i, d }) => {
+    const first = r.rows.find(x => x[0]);
+    const win = first ? (r.teams ? `Team ${first[1]}` : first[1]) : "";
+    past.push(`<a class="ecard" href="#/past/${i}">${dateBadge(d)}<span class="ebody"><b>${esc(r.t)}</b><span>${esc([r.course, win ? "Winner: " + win : ""].filter(Boolean).join(" · "))}</span></span><i aria-hidden="true">›</i></a>`);
+  });
+  $("ev-past").innerHTML = past.length ? past.join("") : `<p class="hint">Results show up here after each event.</p>`;
+}
+
+function renderGroup(gi) {
+  const E = D.event, g = E.groups[gi], el = $("grp-body"), days = evDays();
+  if (!g) { el.innerHTML = `<a class="crumb" href="#/event">‹ ${esc(E.name || "Event")}</a><h2>Foursome not found</h2><p class="lead">This foursome isn't on the tee sheet any more.</p>`; return "Foursome"; }
+  const me = mine(), canJoin = !!sb && days >= 0 && !me;
+  const rows = board(E, scores), P = PARS(E);
+  const hcpIdx = n => { const r = (D.roster || []).find(x => x[0] === n); return r && !isNaN(Number(r[1])) ? Number(r[1]).toFixed(1) : ""; };
+  const players = [0, 1, 2, 3].map(si => {
+    const s = signups.find(x => x.group_idx === gi && x.slot_idx === si);
+    if (!s) return `<div class="gp open"><span class="ball"></span><span class="n">Open spot</span>${canJoin ? `<button type="button" class="join-btn" data-g="${gi}" data-s="${si}">Join</button>` : ""}</div>`;
+    const r = rows.find(x => x.name === s.name), isMe = me && me.name === s.name;
+    return `<div class="gp"><span class="ball on"></span><span class="n">${esc(s.name)}${isMe ? '<span class="you">You</span>' : ""}<small>Handicap ${esc(hcpIdx(s.name) || "–")}</small></span>${r && r.thru ? `<span class="gs"><b>${par(r.toPar)}</b><small>${r.thru === 18 ? "F" : "Thru " + r.thru}</small></span>` : ""}${isMe ? `<button type="button" class="leave-btn" data-leave="1">Leave</button>` : ""}</div>`;
+  }).join("");
+  const n = signups.filter(x => x.group_idx === gi).length;
+  const canScore = !!sb && (days === 0 || isAdmin);
+  const start = !sb ? "" : canScore
+    ? `<button type="button" class="start" data-start="${gi}">${rows.some(x => signups.some(s => s.group_idx === gi && s.name === x.name) && x.thru) ? "Continue round" : "Start round"}</button><p class="hint">One player in the foursome keeps score for everyone. You'll need the group code from the chat.</p>`
+    : days > 0 ? `<button type="button" class="start" disabled>Start round opens on ${dt(E.date).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })}</button><button type="button" class="ghost practice" data-practice="${gi}">Try a practice round (nothing saves)</button>`
+    : `<p class="hint">This round is over. Final scores are on the event page.</p>`;
+  const t = teeOf(E, (TEES(E)[0] || {}).name);
+  el.innerHTML = `<a class="crumb" href="#/event">‹ ${esc(E.name || "Event")}</a>
+  <div class="ghead"><div><h2>${esc(g.label)}</h2><p class="lead">${g.time ? `Tees off at ${esc(g.time)}` : "Tee time to be set"}${/^\d{4}-\d{2}-\d{2}$/.test(E.date || "") ? ` on ${dt(E.date).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}` : ""}.</p></div><span class="gcount">${n}/4</span></div>
+  <div class="gfacts"><div><span>Course</span><b>${esc(E.course || "To be picked")}</b></div><div><span>Par</span><b>${P.reduce((a, b) => a + b, 0)}</b></div>${t && t.yards ? `<div><span>${esc(t.name)} tees</span><b>${t.yards.reduce((a, b) => a + b, 0).toLocaleString()} yds</b></div>` : ""}</div>
+  <div class="gplayers">${players}</div>
+  <p class="tee-status" id="grp-status" role="status"></p>
+  <div class="gstart">${start}</div>`;
+  return `${g.label} · ${E.name || "Event"}`;
+}
+
+function resultHTML(r) {
+  const meta = [r.fmt, r.n ? r.n + " players" : "", r.course].filter(Boolean).map(esc).join(" · ");
+  const first = r.rows.find(x => x[0]);
+  const win = first ? (r.teams ? `Team ${esc(first[1])}, ${esc(first[2])}` : `${esc(first[1])}, ${esc(first[2])}`) : "Coming soon";
+  const body = r.rows.map((x, i) => r.teams
+    ? (x[0] ? `<li class="lb-team${i ? "" : " w"}"><span>${esc(x[0])}</span><span>Team ${esc(x[1])}</span><span>${esc(x[2])}</span></li>` : `<li class="lb-sub"><span></span><span>${esc(x[1])}</span><span>${esc(x[2])}</span></li>`)
+    : `<li${i ? "" : ' class="w"'}><span>${esc(x[0])}</span><span>${esc(x[1])}</span><span>${esc(x[2])}</span></li>`).join("");
+  return `<p class="lead">${esc(r.date || "Date to be added")}${meta ? ` · ${meta}` : ""}</p><p class="champ">Winner: ${win}</p>${body ? `<ol class="lb big">${body}</ol>` : ""}${r.more ? `<p class="note">${esc(r.more)}</p>` : ""}`;
+}
+function renderPast(i) {
+  const r = D.results[i], el = $("past-body");
+  if (!r) { el.innerHTML = `<a class="crumb" href="#/events">‹ Events</a><h2>Event not found</h2>`; return "Events"; }
+  el.innerHTML = `<a class="crumb" href="#/events">‹ Events</a><h2>${esc(r.t)}</h2>${resultHTML(r)}`;
+  return r.t;
+}
+function renderUpcoming(date) {
+  const x = (D.schedule || []).find(y => y && y.date === date), el = $("up-body");
+  if (!x) { el.innerHTML = `<a class="crumb" href="#/events">‹ Events</a><h2>Event not found</h2><p class="lead">It may have moved. Check the Events list.</p>`; return "Events"; }
+  const cal = icsHref({ date: x.date, name: x.name, course: x.course, groups: [] });
+  el.innerHTML = `<a class="crumb" href="#/events">‹ Events</a><h2>${esc(x.name || "Tournament")}</h2>
+  <div class="gfacts"><div><span>Date</span><b>${esc(dt(x.date).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" }))}</b></div><div><span>Course</span><b>${esc(x.course || "To be picked")}</b></div></div>
+  <p class="lead">Tee times and live scoring open here once this is the next event. Say you're in for it in the group chat.</p>${cal ? `<p><a class="btnlink" href="${cal}" download="tampa-tour-${esc(x.date)}.ics">Add to my calendar</a></p>` : ""}`;
+  return x.name || "Tournament";
 }
 
 /* ---------- picking a spot ---------- */
 let pickAt = null;
-const teeMsg = m => { $("tee-status").textContent = m || ""; };
-$("groups").addEventListener("click", async e => {
+const teeMsg = m => { $("tee-status").textContent = m || ""; const g = $("grp-status"); if (g) g.textContent = m || ""; };
+async function onSheetClick(e) {
   const b = e.target.closest("button"); if (!b || !sb) return;
+  if (b.dataset.start || b.dataset.practice) { const gi = +(b.dataset.start || b.dataset.practice); const c = store.get(cardKey()) || { g: null, extra: [] }; if (c.g !== gi) c.extra = []; c.g = gi; store.set(cardKey(), c); openScorer(!!b.dataset.practice); return; }
   if (b.dataset.g) {
     pickAt = { g: +b.dataset.g, s: +b.dataset.s };
     const g = D.event.groups[pickAt.g];
@@ -268,7 +370,9 @@ $("groups").addEventListener("click", async e => {
     teeMsg(data ? "You left your spot. Pick another any time." : "That spot was already cleared.");
     await loadSignups(); render();
   }
-});
+}
+$("groups").addEventListener("click", onSheetClick);
+$("grp-body").addEventListener("click", onSheetClick);
 $("pick-cancel").addEventListener("click", () => $("pick").close());
 $("pick-form").addEventListener("submit", async e => {
   e.preventDefault();
@@ -413,7 +517,7 @@ $("login-form").addEventListener("submit", async e => {
   $("login").close();
   setAdmin(true); openAdmin();
 });
-function alertBox(m) { teeMsg(m); location.hash = "#teesheet"; }
+function alertBox(m) { location.hash = "#/event"; teeMsg(m); }
 function setAdmin(v) { isAdmin = v; $("admbtn").hidden = !v; $("loginlink").textContent = v ? "Open admin" : "Organizer login"; if (D) render(); }
 $("admbtn").addEventListener("click", () => openAdmin());
 
@@ -482,7 +586,7 @@ function drawAdmin() {
  <fieldset class="card"><legend>This event's scores</legend><p class="hint">${rows.length ? `${rows.length} players have scores, ${done.length} with all 18 holes.` : "No scores entered yet."} You can enter or fix scores yourself with Enter scores on the site while you're logged in.</p>
  <div class="row-btns"><button type="button" class="ghost" id="a-post" ${done.length ? "" : "disabled"}>Add final scores to Past events</button><button type="button" class="ghost" id="a-clr" ${rows.length ? "" : "disabled"}>Clear all scores for this event</button></div></fieldset>`;
   }
-  if (tab === "schedule") b.innerHTML = `<p class="hint">Later events for the season, one per line: <i>Date, Event name, Course</i>, like <i>2027-02-13, Valentine's Classic, Westchase</i>. The date is written year-month-day. Events show under Coming up once their date is set, and drop off after they pass.</p><label class="f"><span>Upcoming events</span><textarea id="a-sch" rows="10">${esc((draft.schedule || []).map(x => [x.date, x.name, x.course].filter((y, i) => y || i < 2).join(", ")).join("\n"))}</textarea></label>`;
+  if (tab === "schedule") b.innerHTML = `<p class="hint">Later events for the season, one per line: <i>Date, Event name, Course</i>, like <i>2027-02-13, Valentine's Classic, Westchase</i>. The date is written year-month-day. They show under Upcoming on the Events page, and drop off after they pass.</p><label class="f"><span>Upcoming events</span><textarea id="a-sch" rows="10">${esc((draft.schedule || []).map(x => [x.date, x.name, x.course].filter((y, i) => y || i < 2).join(", ")).join("\n"))}</textarea></label>`;
   if (tab === "settings") b.innerHTML = `<p class="hint">Players type this code when they pick a tee time, so only your group can sign up. Post it in the group chat, not on the site. Leave it empty to let anyone with the link pick (not recommended).</p>${groupCode === null ? `<p class="hint">Loading…</p>` : fld("a-gc", "Group code", groupCode, "text", 'autocomplete="off" autocapitalize="off"')}`;
 }
 
@@ -572,7 +676,7 @@ $("adm-save").addEventListener("click", async () => {
 
 /* ---------- start ---------- */
 (async () => {
-  try { D = await loadData(); } catch (e) { $("ev-lead").textContent = "The site couldn't load. Refresh to try again."; return; }
+  try { D = await loadData(); } catch (e) { $("hero-sub").textContent = "The site couldn't load. Refresh to try again."; return; }
   await Promise.all([loadSignups(), loadScores()]); render(); flush();
   if (!sb) return;
   sb.channel("tt-live")
