@@ -139,6 +139,21 @@ function board(E, list) {
     return { name, card, tee, hcp: h, thru, gross, toPar: gross - par, netToPar: net - par };
   });
 }
+// season points: top four by NET (full course handicap) score 10, 7, 5, 3; ties split the points of the places they share
+const PTS = [10, 7, 5, 3];
+function eventPoints(E, list) {
+  const rows = board(E, list).filter(x => x.thru === 18).sort((a, b) => a.netToPar - b.netToPar), out = {};
+  for (let i = 0; i < rows.length;) {
+    let j = i; while (j < rows.length && rows[j].netToPar === rows[i].netToPar) j++;
+    const share = Math.round(PTS.slice(i, j).reduce((a, b) => a + b, 0) / (j - i) * 100) / 100;
+    for (let k = i; k < j; k++) if (share) out[rows[k].name] = share;
+    i = j;
+  }
+  return out;
+}
+// points from the current event once it's over, until they're added to the stored standings
+const pendingPoints = () => (D.event.pointsDone || evDays() >= 0 || !scores.length) ? {} : eventPoints(D.event, scores);
+const addPoints = (st, pts) => { const m = st.map(x => [...x]); Object.entries(pts).forEach(([n, v]) => { const r = m.find(x => x[0] === n); if (r) r[1] = Math.round((Number(r[1]) + v) * 100) / 100; else m.push([n, v]); }); return m; };
 function ranked(rows, key) {
   const r = [...rows].sort((a, b) => a[key] - b[key] || b.thru - a.thru || a.name.localeCompare(b.name));
   return r.map(x => { const first = r.findIndex(y => y[key] === x[key]); return { ...x, pos: (r.filter(y => y[key] === x[key]).length > 1 ? "T" : "") + (first + 1) }; });
@@ -215,7 +230,8 @@ ${inList.length ? `<div class="fact"><span>Who's in</span><b>${inList.length} co
   $("lg1").hidden = !lg; if (lg) $("lg1").href = lg;
 
   // standings
-  const S = [...D.standings, ...(D.roster || []).filter(r => !D.standings.some(x => x[0] === r[0])).map(r => [r[0], 0])].sort((a, b) => b[1] - a[1] || a[0].split(" ").slice(-1)[0].localeCompare(b[0].split(" ").slice(-1)[0]));
+  const pend = pendingPoints(), base = addPoints(D.standings, pend);
+  const S = [...base, ...(D.roster || []).filter(r => !base.some(x => x[0] === r[0])).map(r => [r[0], 0])].sort((a, b) => b[1] - a[1] || a[0].split(" ").slice(-1)[0].localeCompare(b[0].split(" ").slice(-1)[0]));
   const ranked = S.filter(x => x[1] > 0), zero = S.filter(x => !(x[1] > 0));
   const posOf = v => { const i = S.findIndex(y => y[1] === v); return (S.filter(y => y[1] === v).length > 1 ? "T" : "") + (i + 1); };
   $("st-h").textContent = ranked.length ? `${ranked[0][0]} leads the ${D.league.format ? D.league.format.replace(/^Individual /, "") : "standings"}` : "Standings";
@@ -227,7 +243,7 @@ ${inList.length ? `<div class="fact"><span>Who's in</span><b>${inList.length} co
   const max = ranked[0]?.[1] || 1;
   $("rows").innerHTML = S.map(x => `<div class="row"><span class="pos">${posOf(x[1])}</span><span class="nm">${esc(x[0])}</span><div class="bar"><i style="width:${Math.max(0, x[1]) / max * 100}%"></i></div><span class="pts">${esc(x[1])}</span></div>`).join("");
   $("st-zero").textContent = zero.length && ranked.length ? "Everyone on the roster is listed. Points come from the top four in each stroke play event." : "";
-  $("st-note").textContent = D.league.note || "";
+  $("st-note").textContent = [Object.keys(pend).length ? `Includes points from ${D.event.name || "the last event"}, worked out automatically from net scores.` : "", D.league.note || ""].filter(Boolean).join(" ");
 
   const R = D.results;
   renderEvents(days, total);
@@ -666,7 +682,8 @@ function drawAdmin() {
     }).join("")}</div><div class="row-btns"><button type="button" class="ghost" id="a-addg">Add a foursome</button>${E.groups.length > 1 ? `<button type="button" class="ghost" id="a-delg">Remove the last foursome</button>` : ""}</div>`;
   }
   if (tab === "standings") b.innerHTML = `<div class="fg">${fld("a-lfmt", "Season format", draft.league.format)}${fld("a-lnote", "Note under the table", draft.league.note)}${fld("a-lurl", "Squabbit league link", draft.league.url, "url", 'inputmode="url"')}${fld("a-lcode", "League invite code", draft.league.code)}</div>
- <label class="f"><span>Points, one player per line: <i>Name, points</i>. Order doesn't matter; the site sorts it.</span><textarea id="a-st" rows="14">${esc(draft.standings.map(x => `${x[0]}, ${x[1]}`).join("\n"))}</textarea></label>`;
+ <label class="f"><span>Points, one player per line: <i>Name, points</i>. Order doesn't matter; the site sorts it.</span><textarea id="a-st" rows="14">${esc(draft.standings.map(x => `${x[0]}, ${x[1]}`).join("\n"))}</textarea></label>
+ ${(() => { const pp = pendingPoints(); const k = Object.keys(pp); return draft.event.pointsDone ? `<p class="hint">Points from ${esc(draft.event.name)} are already in the list above.</p>` : k.length ? `<div class="card"><p class="hint"><b>Points from ${esc(draft.event.name)} (net, worked out automatically):</b> ${k.map(n => `${esc(n)} ${pp[n]}`).join(" · ")}. The public standings already show them. They're added to the list above for good when you start the next event, or now:</p><button type="button" class="ghost" id="a-addpts">Add them to the list now</button></div>` : `<p class="hint">Season points: top four by net score get 10, 7, 5 and 3, ties split. The site works them out once an event is over; you can change any number here.</p>`; })()}`;
   if (tab === "results") b.innerHTML = `<p class="hint">One line per finisher: <i>Position, Name, Score</i>, like <i>T5, Marc Novas, +14</i>. For team events tick Team event, write each team as <i>1, South, -15</i> and its players under it starting with a dash: <i>- Alex Pearson, +2</i>.</p><button type="button" class="ghost" id="a-addr">Add an event</button><div id="res-ed">${draft.results.map((r, i) => `<fieldset class="card"><legend>${esc(r.t)}</legend><div class="fg">
  ${fld(`a-r${i}-t`, "Event name", r.t)}${fld(`a-r${i}-date`, "Date", r.date, "text", 'placeholder="e.g. August 29, 2026"')}${fld(`a-r${i}-fmt`, "Format", r.fmt)}${fld(`a-r${i}-course`, "Course", r.course)}${fld(`a-r${i}-n`, "Players (optional)", r.n || "", "number", 'inputmode="numeric" min="0"')}${fld(`a-r${i}-more`, "Note (optional)", r.more)}</div>
  <label class="chk"><input type="checkbox" id="a-r${i}-teams" ${r.teams ? "checked" : ""}> Team event</label>
@@ -731,6 +748,7 @@ $("adm").addEventListener("click", async e => {
     if (error) { msg("Couldn't clear the scores."); b.disabled = false; return; }
     store.del(qKey()); await loadScores(); render(); readForm(); drawAdmin(); msg("All scores for this event are cleared."); return;
   }
+  if (b.id === "a-addpts") { readForm(); draft.standings = addPoints(draft.standings, pendingPoints()); draft.event.pointsDone = true; dirty = true; drawAdmin(); return; }
   if (b.id === "a-addr") { readForm(); draft.results.push({ t: "New event", date: "", fmt: "Stroke play", course: "", n: 0, more: "", teams: false, rows: [] }); dirty = true; drawAdmin(); $("res-ed").lastElementChild?.scrollIntoView({ block: "start" }); return; }
   if (b.dataset.delr) { readForm(); if (b.dataset.armed) { draft.results.splice(+b.dataset.delr, 1); dirty = true; drawAdmin(); } else { b.dataset.armed = 1; b.textContent = "Tap again to delete"; } return; }
   if (b.dataset.up) { readForm(); const i = +b.dataset.up; [draft.results[i - 1], draft.results[i]] = [draft.results[i], draft.results[i - 1]]; dirty = true; drawAdmin(); return; }
@@ -750,6 +768,8 @@ addEventListener("keydown", e => { if (e.key === "Escape" && !$("adm").hidden) c
 
 $("adm-save").addEventListener("click", async () => {
   readForm();
+  // starting a new event: keep the finished event's automatic points
+  if (draft.event.date !== D.event.date) { if (!D.event.pointsDone) { const pp = pendingPoints(); if (Object.keys(pp).length) draft.standings = addPoints(draft.standings, pp); } delete draft.event.pointsDone; }
   const b = $("adm-save"); b.disabled = true; msg("Saving…");
   try {
     if (banned) {
