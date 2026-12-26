@@ -650,3 +650,8 @@ nav .brand{display:flex;align-items:center;gap:12px;color:inherit;text-decoratio
 #ptr span{transition:transform .15s;display:inline-block}#ptr.go span{transform:rotate(180deg)}
 #ptr.busy span{animation:ptrspin .8s linear infinite}@keyframes ptrspin{to{transform:rotate(360deg)}}
 @media(display-mode:standalone){html,body{overscroll-behavior-y:contain}}
+/* course · par · date on one line, also on phones */
+.gfacts{grid-template-columns:minmax(0,2fr) minmax(0,.8fr) minmax(0,1.3fr)}
+.gfacts div{border-right:1px solid var(--line)!important;border-top:0!important;padding:9px 10px;min-width:0}
+.gfacts div:last-child{border-right:0!important}
+@media(max-width:760px){.gfacts{grid-template-columns:minmax(0,2fr) minmax(0,.8fr) minmax(0,1.3fr)}.gfacts b{font-size:19px;line-height:1.05;overflow-wrap:anywhere}.gfacts span{font-size:10.5px;letter-spacing:.08em}}
