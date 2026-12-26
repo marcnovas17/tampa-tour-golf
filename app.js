@@ -324,7 +324,7 @@ function renderTest() {
   el.innerHTML = `<a class="crumb" href="#/events">‹ Events</a>
   <div class="test-flag">Test event · practice only. Scores stay on your phone. Nothing goes to the real leaderboard, results or standings.</div>
   <h2>${esc(TEST.name)}</h2><p class="lead">Pretend it's tournament day at ${esc(TEST.course)}. Open a foursome, tap Start test round, and enter scores the way you would on the course.</p>
-  <div class="gfacts"><div><span>Course</span><b>${esc(TEST.course)}</b></div><div><span>Par</span><b>${P.reduce((a, b) => a + b, 0)}</b></div><div><span>Today</span><b>${new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}</b></div></div>
+  <div class="gfacts"><div><span>Course</span><b>${esc(TEST.course)}</b></div><div><span>Date</span><b>${new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}</b></div><div><span>Par</span><b>${P.reduce((a, b) => a + b, 0)}</b></div></div>
   ${TEST.groups.map((g, gi) => `<div class="test-grp"><div class="ghead"><div><h3>${esc(g.label)}</h3><p class="lead">${esc(g.time)}</p></div></div>
     <div class="gplayers">${g.players.map(n => { const r = rows.find(x => x.name === n); return `<div class="gp"><span class="ball on"></span><span class="n">${esc(n)}<small>Course handicap ${hcpOf(n, tee)}</small></span>${r && r.thru ? `<span class="gs"><b${r.netToPar < 0 ? ' class="u"' : ""}>${par(r.netToPar)}</b><small>Net · ${r.thru === 18 ? "F" : "Thru " + r.thru}</small></span>` : ""}</div>`; }).join("")}</div>
     <button type="button" class="start" data-test="${gi}">${g.players.some(n => rows.find(x => x.name === n)) ? "Continue test round" : "Start test round"}</button>
@@ -360,7 +360,7 @@ function renderGroup(gi) {
   const t = teeOf(E, (TEES(E)[0] || {}).name);
   el.innerHTML = `<a class="crumb" href="#/event">‹ ${esc(E.name || "Event")}</a>
   <div class="ghead"><div><h2>${esc(g.label)}</h2><p class="lead">${g.time ? `Tees off at ${esc(g.time)}` : "Tee time to be set"}${/^\d{4}-\d{2}-\d{2}$/.test(E.date || "") ? ` on ${dt(E.date).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}` : ""}.</p></div><span class="gcount">${n}/4</span></div>
-  <div class="gfacts"><div><span>Course</span><b>${esc(E.course || "To be picked")}</b></div><div><span>Par</span><b>${P.reduce((a, b) => a + b, 0)}</b></div>${t && t.yards ? `<div><span>${esc(t.name)} tees</span><b>${t.yards.reduce((a, b) => a + b, 0).toLocaleString()} yds</b></div>` : ""}</div>
+  <div class="gfacts"><div><span>Course</span><b>${esc(E.course || "To be picked")}</b></div><div><span>Date</span><b>${/^\d{4}-\d{2}-\d{2}$/.test(E.date || "") ? dt(E.date).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "TBD"}</b></div><div><span>Par</span><b>${P.reduce((a, b) => a + b, 0)}</b></div></div>
   <div class="gplayers">${players}</div>
   <p class="tee-status" id="grp-status" role="status"></p>
   <div class="gstart">${start}</div>

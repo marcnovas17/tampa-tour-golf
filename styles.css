@@ -659,3 +659,6 @@ nav .brand{display:flex;align-items:center;gap:12px;color:inherit;text-decoratio
 .se-btn{flex:1;min-height:52px;border-radius:var(--r);font:800 18px/1 var(--display);text-transform:uppercase;letter-spacing:.04em;cursor:pointer;padding:0 12px}
 .se-btn.cancel{background:var(--deep);color:#fff;border:2px solid var(--deep)}
 .se-btn.clear{background:var(--flag);color:#fff;border:2px solid var(--flag)}
+.gfacts,.gfacts{grid-template-columns:minmax(0,2fr) minmax(0,1.3fr) minmax(0,.9fr)}
+@media(max-width:760px){.gfacts{grid-template-columns:minmax(0,2fr) minmax(0,1.3fr) minmax(0,.9fr)}}
+.gfacts b small{display:block;font:500 11px/1.3 var(--mono);text-transform:none;letter-spacing:0;color:var(--soft);margin-top:3px}
