@@ -572,8 +572,7 @@ $("login-form").addEventListener("submit", async e => {
   setAdmin(true); openAdmin();
 });
 function alertBox(m) { location.hash = "#/event"; teeMsg(m); }
-function setAdmin(v) { isAdmin = v; $("admbtn").hidden = !v; $("loginlink").textContent = v ? "Open admin" : "Organizer login"; if (D) render(); }
-$("admbtn").addEventListener("click", () => openAdmin());
+function setAdmin(v) { isAdmin = v; $("loginlink").textContent = v ? "Open admin" : "Organizer login"; if (D) render(); }
 
 /* ---------- admin ---------- */
 let draft = null, tab = "event", dirty = false, banned = null, bannedOrig = [], groupCode = null, codeOrig = null;
