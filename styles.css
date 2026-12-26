@@ -244,7 +244,7 @@ button:disabled{opacity:.5;cursor:default}
 .sc-players{display:grid;gap:10px}
 .sc-p{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
 .sc-p b{display:block;font-size:17px}
-.sc-p span{font-size:13px;color:var(--soft)}
+.sc-p .who span{font-size:13px;color:var(--soft)}
 .step{display:flex;align-items:center;gap:6px}
 .step button{width:52px;min-height:52px;padding:0;font-size:26px;font-weight:700}
 .step output{min-width:2.2ch;text-align:center;font-size:30px;font-weight:900;font-variant-numeric:tabular-nums}
@@ -276,3 +276,4 @@ button:disabled{opacity:.5;cursor:default}
 .tees button small{font-size:12px;font-weight:400;color:var(--soft)}
 .tees button[aria-pressed=true]{background:var(--green);color:#fff;border-color:var(--green)}
 .tees button[aria-pressed=true] small{color:#d6e6db}
+.chip .sym{color:inherit;font-size:inherit}
