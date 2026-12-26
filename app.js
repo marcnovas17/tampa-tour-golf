@@ -23,16 +23,23 @@ const mine = () => store.get(myKey());
 
 async function loadData() {
   if (sb) {
-    const { data, error } = await sb.from("site_data").select("data").eq("id", 1).maybeSingle();
-    if (!error && data && data.data) return data.data;
+    try {
+      const { data, error } = await sb.from("site_data").select("data").eq("id", 1).maybeSingle();
+      if (!error && data && data.data) { store.set("tt-cache-data", data.data); return data.data; }
+    } catch (e) {}
+    const cached = store.get("tt-cache-data"); // no signal: use what this phone saw last
+    if (cached) return cached;
   }
   const r = await fetch("data.json", { cache: "no-store" });
   return r.json();
 }
 async function loadSignups() {
   if (!sb || !D) { signups = []; return; }
-  const { data, error } = await sb.from("signups").select("id,group_idx,slot_idx,name").eq("event_id", D.event.date);
-  if (!error) {
+  let data = null, error = true;
+  try { ({ data, error } = await sb.from("signups").select("id,group_idx,slot_idx,name").eq("event_id", D.event.date)); } catch (e) {}
+  if (error) { const c = store.get(`tt-cache-signups-${D.event.date}`); if (c) signups = c; return; }
+  store.set(`tt-cache-signups-${D.event.date}`, data || []);
+  {
     signups = data || [];
     const m = mine();
     if (m && !signups.some(s => s.name === m.name)) store.del(myKey()); // removed by organizer
@@ -95,8 +102,10 @@ const par = v => v === null || v === undefined ? "–" : v === 0 ? "E" : (v > 0 
 
 async function loadScores() {
   if (!sb || !D) { scores = []; return; }
-  const { data, error } = await sb.from("scores").select("name,hole,strokes,tee").eq("event_id", D.event.date);
-  if (!error) scores = data || [];
+  let data = null, error = true;
+  try { ({ data, error } = await sb.from("scores").select("name,hole,strokes,tee").eq("event_id", D.event.date)); } catch (e) {}
+  if (error) { const c = store.get(`tt-cache-scores-${D.event.date}`); if (c) scores = c; return; }
+  scores = data || []; store.set(`tt-cache-scores-${D.event.date}`, scores);
 }
 
 /* ---------- leaderboard ---------- */
@@ -139,7 +148,7 @@ function renderBoard(days) {
   $("lb-body").innerHTML = `<ol class="lbl">${rows.map(x => {
     const open = lbOpen.has(x.name);
     const card = open ? `<div class="mini"><table><tr><th>Hole</th>${P.map((_, i) => `<th>${i + 1}</th>`).join("")}</tr><tr><th>Par</th>${P.map(p => `<td>${p}</td>`).join("")}</tr><tr><th>Score</th>${P.map((p, i) => `<td>${sym(x.card[i + 1], p)}</td>`).join("")}</tr></table><span>Gross ${x.gross}${x.tee ? ` · ${esc(x.tee)} tees` : ""}${lbNet ? ` · course handicap ${x.hcp}` : ""}</span></div>` : "";
-    return `<li><button type="button" class="lbr" data-who="${esc(x.name)}" aria-expanded="${open}"><span class="p">${esc(x.pos)}</span><span class="n">${esc(x.name)}</span><span class="t">${x.thru === 18 ? "F" : "Thru " + x.thru}</span><span class="s">${par(x[key])}</span></button>${card}</li>`;
+    return `<li><button type="button" class="lbr" data-who="${esc(x.name)}" aria-expanded="${open}"><span class="p">${esc(x.pos)}</span><span class="n">${esc(x.name)}</span><span class="t">${x.thru === 18 ? "F" : "Thru " + x.thru}</span><span class="s${x[key] < 0 ? " u" : ""}">${par(x[key])}</span></button>${card}</li>`;
   }).join("")}</ol><p class="off" style="font-size:13px;margin:6px 0 0">${lbNet ? "Net uses each player's course handicap from their roster index and tees. " : ""}Tap a name for their scorecard.</p>`;
 }
 $("lb-gross").addEventListener("click", () => { lbNet = false; renderBoard(evDays()); });
@@ -160,7 +169,7 @@ function render() {
   const news = String(D.announcement || "").trim();
   $("news").hidden = !news; $("news-text").textContent = news;
   const cal = days >= 0 ? icsHref(E) : "";
-  $("hero-sub").textContent = `Our golf group's tournaments around Tampa Bay. ${D.roster.length} players chasing the ${D.league.format || "season title"}. Pick your tee time, keep score live, see who's leading.`;
+  $("hero-sub").textContent = `Our golf group's tournaments around Tampa Bay. Pick your tee time, keep score live and see who's leading the ${D.league.format ? D.league.format.replace(/^Individual /, "") : "season"}.`;
   $("next").innerHTML = `<div class="hero-btns"><a href="#/events">Events and tee times</a><a href="#/standings" class="alt">Standings</a></div>`;
   $("ev-h").textContent = E.name || "Next event";
   $("ev-cal").innerHTML = cal ? `<a href="${cal}" download="tampa-tour-${esc(E.date)}.ics">Add to my calendar</a>` : "";
@@ -220,6 +229,8 @@ ${inList.length ? `<div class="fact"><span>Who's in</span><b>${inList.length} co
   $("tile-events").textContent = days >= 0 ? `Next up: ${E.name}, ${dt(E.date).toLocaleDateString("en-US", { month: "short", day: "numeric" })}. Tee times and live scoring.` : "Upcoming tournaments, tee times and past results.";
   $("tile-stand").textContent = ranked.length ? `${ranked[0][0]} leads with ${ranked[0][1]} points.` : "The season race and stats.";
   $("tile-roster").textContent = `${D.roster.length} players and their handicaps.`;
+  const played = R.length, lead = ranked[0];
+  $("ticker").innerHTML = [`<span><b>${D.roster.length}</b> players</span>`, `<span><b>${played}</b> event${played === 1 ? "" : "s"} played</span>`, lead ? `<span>Leader <b>${esc(lead[0])}</b> ${lead[1]} pts</span>` : "", D.league.format ? `<span>${esc(D.league.format)}</span>` : ""].filter(Boolean).join("");
   // roster
   const RO = [...D.roster].sort((a, b) => a[1] - b[1]);
   $("rost-lead").textContent = `All ${RO.length} players, by handicap index.`;
@@ -300,7 +311,7 @@ function renderGroup(gi) {
     const s = signups.find(x => x.group_idx === gi && x.slot_idx === si);
     if (!s) return `<div class="gp open"><span class="ball"></span><span class="n">Open spot</span>${canJoin ? `<button type="button" class="join-btn" data-g="${gi}" data-s="${si}">Join</button>` : ""}</div>`;
     const r = rows.find(x => x.name === s.name), isMe = me && me.name === s.name;
-    return `<div class="gp"><span class="ball on"></span><span class="n">${esc(s.name)}${isMe ? '<span class="you">You</span>' : ""}<small>Handicap ${esc(hcpIdx(s.name) || "–")}</small></span>${r && r.thru ? `<span class="gs"><b>${par(r.toPar)}</b><small>${r.thru === 18 ? "F" : "Thru " + r.thru}</small></span>` : ""}${isMe ? `<button type="button" class="leave-btn" data-leave="1">Leave</button>` : ""}</div>`;
+    return `<div class="gp"><span class="ball on"></span><span class="n">${esc(s.name)}${isMe ? '<span class="you">You</span>' : ""}<small>Handicap ${esc(hcpIdx(s.name) || "–")}</small></span>${r && r.thru ? `<span class="gs"><b${r.toPar < 0 ? ' class="u"' : ""}>${par(r.toPar)}</b><small>${r.thru === 18 ? "F" : "Thru " + r.thru}</small></span>` : ""}${isMe ? `<button type="button" class="leave-btn" data-leave="1">Leave</button>` : ""}</div>`;
   }).join("");
   const n = signups.filter(x => x.group_idx === gi).length;
   const canScore = !!sb && (days === 0 || isAdmin);
@@ -412,7 +423,13 @@ function scCard() {
   const fromSheet = c.g === null ? [] : signups.filter(x => x.group_idx === c.g).sort((a, b) => a.slot_idx - b.slot_idx).map(x => x.name);
   return { ...c, names: [...new Set([...fromSheet, ...(c.extra || [])])].slice(0, 6) };
 }
+function syncBar() {
+  const n = D ? Object.keys(queue()).length : 0, el = $("syncbar");
+  el.hidden = !n || practice;
+  if (n) el.innerHTML = `<b>${n} score${n === 1 ? "" : "s"} saved on this phone</b><span>${navigator.onLine === false ? "No signal. They'll send by themselves when you're back in range." : "Sending now…"}</span>`;
+}
 function scStatus() {
+  syncBar();
   if (practice) { $("sc-status").textContent = "Practice round: nothing is saved or sent, and the leaderboard doesn't change."; return; }
   const n = Object.keys(queue()).length;
   $("sc-status").textContent = n ? `${n} score${n === 1 ? "" : "s"} waiting to send. ${navigator.onLine === false ? "They'll send when you have signal." : "Sending…"}` : "All scores saved.";
@@ -465,10 +482,11 @@ async function flush() {
       if (val === null) { if (i >= 0) scores.splice(i, 1); } else if (i >= 0) scores[i].strokes = val; else scores.push({ name, hole, strokes: val, tee: ent.t || null });
     }
   } finally { sending = false; }
-  if (!$("sc").hidden) { drawScorer(); } renderBoard(evDays());
+  if (!$("sc").hidden) { drawScorer(); } renderBoard(evDays()); syncBar();
   if (Object.keys(queue()).length) setTimeout(flush, 8000);
 }
 addEventListener("online", flush);
+addEventListener("offline", () => { if (D) { syncBar(); if (!$("sc").hidden) scStatus(); } });
 function openScorer(p) {
   practice = p; if (p) prac = {};
   const c = scCard(); const P = PARS(D.event);
@@ -677,7 +695,8 @@ $("adm-save").addEventListener("click", async () => {
 /* ---------- start ---------- */
 (async () => {
   try { D = await loadData(); } catch (e) { $("hero-sub").textContent = "The site couldn't load. Refresh to try again."; return; }
-  await Promise.all([loadSignups(), loadScores()]); render(); flush();
+  await Promise.all([loadSignups(), loadScores()]); render(); syncBar(); flush();
+  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
   if (!sb) return;
   sb.channel("tt-live")
     .on("postgres_changes", { event: "*", schema: "public", table: "signups" }, async () => { await loadSignups(); render(); if (!$("adm").hidden && tab === "tee") { readForm(); drawAdmin(); } })

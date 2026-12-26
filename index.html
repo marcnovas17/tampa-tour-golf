@@ -16,8 +16,8 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;700;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=7">
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800;900&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=8">
 </head>
 <body>
 
@@ -34,43 +34,23 @@
 </nav>
 
 <header class="band" data-view="home">
-  <svg viewBox="0 0 1440 700" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-    <defs>
-      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f3b5c"/><stop offset=".55" stop-color="#e98a3a"/><stop offset=".8" stop-color="#ffc85a"/></linearGradient>
-      <linearGradient id="fw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f8a4a"/><stop offset="1" stop-color="#0b3320"/></linearGradient>
-      <radialGradient id="sun"><stop offset="0" stop-color="#fff4c8"/><stop offset=".55" stop-color="#ffd46b" stop-opacity=".9"/><stop offset="1" stop-color="#ffd46b" stop-opacity="0"/></radialGradient>
-    </defs>
-    <rect width="1440" height="700" fill="url(#sky)"/>
-    <circle cx="1080" cy="430" r="190" fill="url(#sun)"/>
-    <g fill="#1f4a5e" opacity=".55">
-      <rect x="820" y="330" width="44" height="130"/><rect x="872" y="280" width="54" height="180"/><rect x="934" y="350" width="40" height="110"/>
-      <rect x="1150" y="300" width="50" height="160"/><rect x="1208" y="340" width="42" height="120"/><rect x="1258" y="270" width="36" height="190"/>
-    </g>
-    <path d="M0 470q360-40 720-10t720-20v260H0z" fill="#1e6b3a"/>
-    <path d="M0 520q420-60 820-20t620 10v190H0z" fill="url(#fw)"/>
-    <ellipse cx="1080" cy="560" rx="170" ry="26" fill="#3fa35c"/>
-    <ellipse cx="900" cy="600" rx="90" ry="14" fill="#e9d29a"/>
-    <path d="M1108 556v-110" stroke="#fff" stroke-width="4"/><path d="M1110 446l46 14-46 14z" fill="#e8412c"/>
-    <ellipse cx="1108" cy="558" rx="9" ry="3" fill="#0b3320"/>
-    <g fill="#0a2618">
-      <path d="M1360 700q-8-180 24-300l10 2q-26 126-20 298z"/>
-      <path d="M1388 402q-80-30-140 12q70-18 140-4zM1388 402q50-70 120-70q-60 20-112 78zM1388 402q-40-70-110-80q70 30 104 86zM1388 402q90 0 130 60q-60-40-128-52z"/>
-    </g>
-  </svg>
   <div class="hero">
-    <img class="logo" src="logo.webp" width="760" height="760" alt="Tampa Tour logo: a golfer mid-swing over a green with a red flag, palm trees and the Tampa skyline at sunrise, above a shield reading Tampa Tour and a golf ball">
-    <div>
-      <h1>Tampa Tour</h1>
-      <p class="sub" id="hero-sub">Our golf group's tournaments around Tampa Bay. 21 players chasing the Individual FedEx Cup. Pick your tee time, follow the scores live, see who's leading.</p>
-      <div class="next" id="next"></div>
+    <div class="hero-copy">
+      <p class="kicker">Golf league · Tampa Bay, Florida</p>
+      <h1>Tampa<span>Tour</span></h1>
+      <p class="sub" id="hero-sub">Our golf group's tournaments around Tampa Bay.</p>
+      <div id="next"></div>
     </div>
+    <img class="logo" src="logo.webp" width="760" height="760" alt="Tampa Tour logo: a golfer mid-swing over a green with a red flag, palm trees and the Tampa skyline at sunrise, above a shield reading Tampa Tour and a golf ball">
   </div>
+  <div class="ticker" id="ticker" aria-label="Season at a glance"></div>
 </header>
 
 <div id="news" class="news" role="note" data-view="home" hidden><div class="wrap"><b>Announcement</b><span id="news-text"></span></div></div>
 
 <section id="home-more" class="band" data-view="home">
   <div class="wrap home-grid">
+    <p class="kicker dark">The clubhouse</p>
     <a class="tile" href="#/events"><b>Events</b><span id="tile-events">Upcoming tournaments, tee times and past results.</span><i aria-hidden="true">›</i></a>
     <a class="tile" href="#/standings"><b>Standings</b><span id="tile-stand">The season race and stats.</span><i aria-hidden="true">›</i></a>
     <a class="tile" href="#/roster"><b>Roster</b><span id="tile-roster">Every player and their handicap.</span><i aria-hidden="true">›</i></a>
@@ -189,6 +169,7 @@
   </div>
 </footer>
 
+<div id="syncbar" class="syncbar" role="status" hidden></div>
 <nav class="tabbar" aria-label="Main">
   <a href="#/" data-nav="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</a>
   <a href="#/events" data-nav="events"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2v3M17 2v3M3 9h18M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" fill="none" stroke-width="2"/></svg>Events</a>
@@ -250,6 +231,6 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>
