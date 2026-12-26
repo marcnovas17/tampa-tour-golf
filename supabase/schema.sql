@@ -138,6 +138,15 @@ grant execute on function public.drop_spot(uuid) to anon, authenticated;
 grant execute on function public.claim_first_admin() to authenticated;
 grant execute on function public.is_admin() to anon, authenticated;
 
+-- Table access for the website (row-level security above still decides what each person can do).
+grant usage on schema public to anon, authenticated;
+grant select on public.site_data, public.signups to anon, authenticated;
+grant update on public.site_data to authenticated;
+grant select on public.admins to authenticated;
+grant select, insert, update, delete on public.banned, public.settings to authenticated;
+grant insert, delete on public.signups to authenticated;
+grant usage on sequence public.signups_id_seq to authenticated;
+
 -- ---------- live updates ----------
 do $$ begin
   begin alter publication supabase_realtime add table public.signups; exception when duplicate_object then null; end;
