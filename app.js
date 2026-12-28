@@ -19,7 +19,7 @@ const C = window.TT_CONFIG || {};
 const sb = (C.supabaseUrl && C.supabaseAnonKey && window.supabase) ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey) : null;
 
 let D = null, signups = [], scores = [], isAdmin = false, lbNet = true, lbOpen = new Set();
-let stSeason = null; // null = current season
+let profiles = new Map(), stSeason = null; // null = current season
 const curSeason = () => +(D.league && D.league.season) || new Date().getFullYear();
 // a practice event for trying the scorecard; scores stay on the phone. Set TEST to null to remove it.
 const TEST_EVENT = { name: "TEST – Heritage Isles", course: "Heritage Isles Golf", groups: [
@@ -42,6 +42,10 @@ async function loadData() {
   }
   const r = await fetch("data.json", { cache: "no-store" });
   return r.json();
+}
+async function loadProfiles() {
+  if (!sb) return;
+  try { const { data, error } = await sb.from("profiles").select("*"); if (!error && data) profiles = new Map(data.map(p => [p.name, p])); } catch (e) {}
 }
 async function loadSignups() {
   if (!sb || !D) { signups = []; return; }
@@ -273,7 +277,7 @@ ${inList.length ? `<div class="fact"><span>Who's in</span><b>${inList.length} co
   // roster
   const RO = [...D.roster].sort((a, b) => a[1] - b[1]);
   $("rost-lead").textContent = `All ${RO.length} players, by handicap index.`;
-  $("rost").innerHTML = RO.map(x => `<div class="rp"><b>${esc(x[0])}</b><div class="hb"><i style="width:${Math.min(100, Math.max(0, x[1]) / 40 * 100)}%"></i></div><span>${Number(x[1]).toFixed(1)}</span></div>`).join("");
+  $("rost").innerHTML = RO.map(x => `<a class="rp" href="#/player/${encodeURIComponent(x[0])}">${avatar(x[0], "sm")}<b>${esc(x[0])}</b><div class="hb"><i style="width:${Math.min(100, Math.max(0, x[1]) / 40 * 100)}%"></i></div><span>${Number(x[1]).toFixed(1)}</span></a>`).join("");
   // season stats
   const ST = seasonStats(RS), indiv = RS.filter(r => !r.teams).length;
   $("stats-h").textContent = `${arch ? arch.year : CUR} season stats`;
@@ -284,24 +288,25 @@ ${inList.length ? `<div class="fact"><span>Who's in</span><b>${inList.length} co
 }
 
 /* ---------- pages ---------- */
-const VIEWS = { test: "", home: "Tampa Tour", events: "Events", event: "", group: "", past: "", upcoming: "", standings: "Standings", roster: "Roster" };
+const VIEWS = { test: "", home: "Tampa Tour", events: "Events", event: "", group: "", past: "", upcoming: "", standings: "Standings", roster: "Roster", player: "", profile: "Build your profile" };
 const LEGACY = { "#event": "#/event", "#teesheet": "#/event", "#live": "#/event", "#results": "#/events", "#standings": "#/standings", "#stats": "#/standings", "#roster": "#/roster", "#join": "#/" };
 function parseRoute() {
   const h = location.hash || "#/";
   if (LEGACY[h]) { history.replaceState(null, "", LEGACY[h]); return parseRoute(); }
-  const p = h.replace(/^#\/?/, "").split("/").filter(Boolean);
+  const p = h.split("?")[0].replace(/^#\/?/, "").split("/").filter(Boolean);
   if (!p.length) return { v: "home" };
   if (p[0] === "event" && p[1] === "g" && /^\d+$/.test(p[2] || "")) return { v: "group", g: +p[2] };
   if (p[0] === "event") return { v: "event" };
   if (p[0] === "test") return TEST ? { v: "test" } : { v: "events" };
   if (p[0] === "past" && /^\d+$/.test(p[1] || "")) return { v: "past", i: +p[1] };
+  if (p[0] === "player" && p[1]) { let n = p[1]; try { n = decodeURIComponent(p[1]); } catch (e) {} return { v: "player", name: n }; }
   if (p[0] === "upcoming" && /^\d{4}-\d{2}(-\d{2})?$/.test(p[1] || "")) return { v: "upcoming", date: p[1] };
   return VIEWS[p[0]] !== undefined ? { v: p[0] } : { v: "home" };
 }
 let lastView = "";
 function showView(r) {
   document.querySelectorAll("[data-view]").forEach(el => el.classList.toggle("offv", !el.dataset.view.split(" ").includes(r.v)));
-  const tabOf = { home: "home", events: "events", event: "events", group: "events", past: "events", upcoming: "events", test: "events", standings: "standings", roster: "roster" }[r.v];
+  const tabOf = { home: "home", events: "events", event: "events", group: "events", past: "events", upcoming: "events", test: "events", standings: "standings", roster: "roster", player: "roster", profile: "roster" }[r.v];
   document.querySelectorAll("[data-nav]").forEach(a => a.dataset.nav === tabOf ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
 }
 function renderRoute() {
@@ -314,6 +319,8 @@ function renderRoute() {
   if (r.v === "past") title = renderPast(r.i);
   if (r.v === "upcoming") title = renderUpcoming(r.date);
   if (r.v === "test") title = renderTest();
+  if (r.v === "player") title = renderPlayer(r.name);
+  if (r.v === "profile") title = renderProfileForm();
   document.title = title && title !== "Tampa Tour" ? `${title} · Tampa Tour` : "Tampa Tour";
   const key = location.hash;
   if (key !== lastView) { lastView = key; scrollTo({ top: 0, behavior: "instant" }); }
@@ -461,6 +468,80 @@ function renderUpcoming(date) {
   <div class="gfacts"><div><span>Date</span><b>${esc(when)}</b></div><div><span>Course</span><b>${esc(x.course || "TBD")}</b></div></div>
   <p class="lead">Tee times and live scoring open here once this is the next event. Say you're in for it in the group chat.</p>${cal ? `<p><a class="btnlink" href="${cal}" target="_blank" rel="noopener">Add to my calendar</a> <a class="btnlink" href="${gcalHref({ date: x.date, name: x.name, course: x.course, groups: [] })}" target="_blank" rel="noopener">Google Calendar</a></p>` : ""}`;
   return x.name || "Name TBD";
+}
+
+/* ---------- player profiles ---------- */
+const initials = n => String(n).split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join("").toUpperCase();
+const avatar = (n, cls = "") => { const p = profiles.get(n); return p && p.photo_url ? `<img class="av ${cls}" src="${esc(p.photo_url)}" alt="" loading="lazy">` : `<span class="av ${cls}" aria-hidden="true">${esc(initials(n))}</span>`; };
+const PFIELDS = [["hometown", "Hometown"], ["home_course", "Home course"], ["college", "College"], ["best_round", "Best round"], ["club", "Club he trusts most"], ["weakness", "Golf weakness"]];
+function playerStats(n) {
+  const R = D.results, played = R.filter(r => r.rows.some(x => String(x[1] || "").trim() === n));
+  const st = seasonStats(R).find(p => p.name === n);
+  const seasons = [...(D.seasons || []).map(s => ({ year: s.year, pts: (s.standings.find(x => x[0] === n) || [0, 0])[1], champ: s.champion === n })),
+    { year: curSeason(), pts: (addPoints(D.standings, pendingPoints()).find(x => x[0] === n) || [0, 0])[1], champ: false }].sort((a, b) => b.year - a.year);
+  return { events: played.length, wins: st ? st.wins : 0, best: st && st.best ? st.best.label : "–", avg: st ? st.avg : null, seasons };
+}
+function renderPlayer(n) {
+  const el = $("player-body"), ro = (D.roster || []).find(x => x[0].toLowerCase() === String(n).toLowerCase());
+  if (!ro) { el.innerHTML = `<a class="crumb" href="#/roster">‹ Roster</a><h2>Player not found</h2><p class="lead">Check the roster for the full list.</p>`; return "Roster"; }
+  const name = ro[0], p = profiles.get(name) || {}, S = playerStats(name), champs = S.seasons.filter(s => s.champ);
+  const facts = PFIELDS.filter(([k]) => p[k]).map(([k, l]) => `<div><span>${l}</span><b>${esc(p[k])}</b></div>`).join("");
+  el.innerHTML = `<a class="crumb" href="#/roster">‹ Roster</a>
+  <div class="ph">${avatar(name, "lg")}<div class="ph-t">${champs.map(s => `<span class="champ-tag">${s.year} Champion</span>`).join(" ")}<h2>${esc(name)}</h2><p>Handicap index <b>${Number(ro[1]).toFixed(1)}</b></p></div></div>
+  ${p.quote ? `<blockquote class="pq">“${esc(p.quote)}”</blockquote>` : ""}
+  <div class="pstats"><div><span>Events</span><b>${S.events}</b></div><div><span>Wins</span><b>${S.wins}</b></div><div><span>Best finish</span><b>${esc(S.best)}</b></div>${S.seasons.map(s => `<div><span>${s.year} pts</span><b>${s.pts}</b></div>`).join("")}</div>
+  ${facts ? `<div class="gfacts pfacts">${facts}</div>` : ""}
+  ${p.bio ? `<h3>Bio</h3><p class="pbio">${esc(p.bio)}</p>` : ""}
+  ${!facts && !p.bio ? `<p class="lead">No profile yet. ${esc(name.split(" ")[0])} can add a photo and bio in a minute.</p>` : ""}
+  <p><a class="btnlink" href="#/profile?n=${encodeURIComponent(name)}">${facts || p.bio ? "Update this profile" : "Build this profile"}</a></p>`;
+  return name;
+}
+let pfPhoto = null;
+function renderProfileForm() {
+  const el = $("pform-body"), q = new URLSearchParams((location.hash.split("?")[1]) || ""), names = (D.roster || []).map(x => x[0]).sort((a, b) => a.split(" ").slice(-1)[0].localeCompare(b.split(" ").slice(-1)[0]));
+  const pre = q.get("n") && names.includes(q.get("n")) ? q.get("n") : (store.get("tt-name") && names.includes(store.get("tt-name")) ? store.get("tt-name") : "");
+  pfPhoto = null;
+  el.innerHTML = `<a class="crumb" href="#/roster">‹ Roster</a><h2>Build your profile</h2>
+  <p class="lead">Pick your name, add a photo and a few answers. Marc checks it before it shows on the roster.</p>
+  <form id="pf" class="pform">
+    <label class="f"><span>Your name</span><select id="pf-name" required><option value="">Choose your name</option>${names.map(n => `<option${n === pre ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
+    <div class="pf-photo"><span class="av lg" id="pf-prev">?</span><label class="btnlink ghost">Choose photo<input type="file" id="pf-file" accept="image/*" hidden></label></div>
+    ${PFIELDS.map(([k, l]) => `<label class="f"><span>${l}</span><input id="pf-${k}" maxlength="${k === "weakness" ? 80 : 60}" placeholder="${{ hometown: "Tampa, FL", home_course: "Westchase", college: "USF", best_round: "78 at Heritage Isles", club: "56° wedge", weakness: "Three-putts" }[k]}"></label>`).join("")}
+    <label class="f"><span>Short bio (a few sentences)</span><textarea id="pf-bio" rows="4" maxlength="600"></textarea></label>
+    <label class="f"><span>One-line trash talk</span><input id="pf-quote" maxlength="140"></label>
+    <button type="submit" class="save" id="pf-go">Send for approval</button>
+    <p class="hint" id="pf-msg" role="status"></p>
+  </form>`;
+  const fill = () => { const n = $("pf-name").value, p = profiles.get(n) || {}; PFIELDS.forEach(([k]) => $(`pf-${k}`).value = p[k] || ""); $("pf-bio").value = p.bio || ""; $("pf-quote").value = p.quote || "";
+    $("pf-prev").outerHTML = p.photo_url ? `<img class="av lg" id="pf-prev" src="${esc(p.photo_url)}" alt="">` : `<span class="av lg" id="pf-prev">${n ? esc(initials(n)) : "?"}</span>`; };
+  fill(); $("pf-name").addEventListener("change", fill);
+  $("pf-file").addEventListener("change", async e => {
+    const f = e.target.files[0]; if (!f) return; $("pf-msg").textContent = "Getting your photo ready…";
+    try { pfPhoto = await shrinkPhoto(f); $("pf-prev").outerHTML = `<img class="av lg" id="pf-prev" src="${pfPhoto}" alt="">`; $("pf-msg").textContent = ""; }
+    catch (err) { pfPhoto = null; $("pf-msg").textContent = "That photo couldn't be read. Try a different one."; }
+  });
+  $("pf").addEventListener("submit", async e => {
+    e.preventDefault(); const n = $("pf-name").value; if (!n) { $("pf-msg").textContent = "Pick your name first."; return; }
+    if (!sb) { $("pf-msg").textContent = "Can't reach the server right now. Try again in a minute."; return; }
+    $("pf-go").disabled = true; $("pf-msg").textContent = "Sending…";
+    const v = id => $(id).value.trim(), args = { p_name: n, p_bio: v("pf-bio"), p_quote: v("pf-quote"), p_photo: pfPhoto || "" };
+    PFIELDS.forEach(([k]) => args["p_" + k] = v(`pf-${k}`));
+    const { error } = await sb.rpc("submit_profile", args);
+    $("pf-go").disabled = false;
+    if (error) { const m = error.message || ""; $("pf-msg").textContent = m.includes("not_on_roster") ? "That name isn't on the roster." : m.includes("bad_photo") ? "That photo is too big. Try another." : "Couldn't send it. Try again in a minute."; return; }
+    store.set("tt-name", n);
+    el.innerHTML = `<a class="crumb" href="#/roster">‹ Roster</a><h2>Got it, ${esc(n.split(" ")[0])}</h2><p class="lead">Your profile goes up as soon as Marc approves it.</p><p><a class="btnlink" href="#/roster">Back to the roster</a></p>`;
+  });
+  return "Build your profile";
+}
+function shrinkPhoto(file) {
+  return new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => { const S = 640, w = img.naturalWidth, h = img.naturalHeight, side = Math.min(w, h), c = document.createElement("canvas"); c.width = c.height = Math.min(S, side);
+      c.getContext("2d").drawImage(img, (w - side) / 2, Math.max(0, (h - side) / 2.6), side, side, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c.toDataURL("image/jpeg", 0.82)); };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("bad image")); };
+    img.src = url;
+  });
 }
 
 /* ---------- picking a spot ---------- */
@@ -692,8 +773,9 @@ function alertBox(m) { location.hash = "#/event"; teeMsg(m); }
 function setAdmin(v) { isAdmin = v; $("loginlink").textContent = v ? "Open admin" : "Organizer login"; if (D) render(); }
 
 /* ---------- admin ---------- */
+let subs = null;
 let draft = null, tab = "event", dirty = false, banned = null, bannedOrig = [], groupCode = null, codeOrig = null;
-const TABS = [["event", "Next event"], ["tee", "Tee times"], ["scores", "Scores"], ["schedule", "Schedule"], ["standings", "Standings"], ["results", "Past events"], ["roster", "Roster"], ["banned", "Banned"]];
+const TABS = [["event", "Next event"], ["tee", "Tee times"], ["scores", "Scores"], ["schedule", "Schedule"], ["standings", "Standings"], ["results", "Past events"], ["roster", "Roster"], ["banned", "Banned"], ["profiles", "Profiles"]];
 const lines = s => String(s).split("\n").map(l => l.trim()).filter(Boolean);
 const csv = l => l.split(",").map(x => x.trim());
 const fld = (id, label, val, type = "text", extra = "") => `<label class="f"><span>${label}</span><input id="${id}" type="${type}" value="${esc(val)}" ${extra}></label>`;
@@ -743,6 +825,15 @@ function drawAdmin() {
  <label class="f"><span>Leaderboard</span><textarea id="a-r${i}-rows" rows="8">${esc(rowsText(r))}</textarea></label>
  <div class="row-btns"><button type="button" class="ghost sm" data-up="${i}" ${i ? "" : "disabled"}>Move earlier</button><button type="button" class="ghost sm" data-delr="${i}">Delete event</button></div></fieldset>`).join("")}</div>`;
   if (tab === "roster") b.innerHTML = `<label class="f"><span>One player per line: <i>Name, handicap</i>. The site sorts by handicap.</span><textarea id="a-ro" rows="22">${esc(draft.roster.map(x => `${x[0]}, ${Number(x[1]).toFixed(1)}`).join("\n"))}</textarea></label>`;
+  if (tab === "profiles") {
+    if (subs === null) { b.innerHTML = `<p class="hint">Loading profile submissions…</p>`; loadSubs(); return; }
+    const pubs = [...profiles.values()].sort((a, c) => a.name.localeCompare(c.name));
+    b.innerHTML = `<p class="hint">Players send these from the Build your profile page (tampatourgolf.com/#/profile). Nothing shows on the site until you approve it. Approving replaces that player's current profile.</p>
+    <h3>Waiting for approval (${subs.length})</h3>${subs.length ? subs.map(x => `<div class="sub-card">${x.photo ? `<img class="av lg" src="${x.photo}" alt="">` : `<span class="av lg">${esc(initials(x.name))}</span>`}<div><b>${esc(x.name)}</b><dl>${[...PFIELDS, ["bio", "Bio"], ["quote", "Trash talk"]].filter(([k]) => x[k]).map(([k, l]) => `<dt>${l}:</dt> <dd>${esc(x[k])}</dd>`).join("")}</dl>
+      <div class="row-btns"><button type="button" class="save sm" data-subok="${x.id}">Approve</button><button type="button" class="ghost sm" data-subno="${x.id}">Reject</button></div></div></div>`).join("") : `<p class="hint">Nothing waiting.</p>`}
+    <h3>On the site (${pubs.length})</h3>${pubs.length ? `<div class="blist">${pubs.map(p => `<div class="bi"><div><b>${esc(p.name)}</b><span>${p.photo_url ? "Photo" : "No photo"}${p.bio ? " · bio" : ""}</span></div><button type="button" class="ghost sm" data-pubrm="${esc(p.name)}">Remove</button></div>`).join("")}</div>` : `<p class="hint">No profiles yet.</p>`}`;
+    return;
+  }
   if (tab === "banned") {
     const opts = draft.roster.map(x => x[0]).sort((a, c) => a.localeCompare(c));
     b.innerHTML = `<p class="hint">Only organizers can see this list. Banning a player takes them off the roster, standings, Who's in and the tee sheet, and stops them picking a tee time.</p>` +
@@ -762,7 +853,7 @@ function drawAdmin() {
 }
 
 async function openAdmin() {
-  draft = structuredClone(D); dirty = false; tab = "event";
+  draft = structuredClone(D); dirty = false; tab = "event"; subs = null;
   $("adm").hidden = false; document.body.style.overflow = "hidden"; drawAdmin(); msg("");
   const [{ data: bn }, { data: st }] = await Promise.all([sb.from("banned").select("*").order("name"), sb.from("settings").select("value").eq("key", "group_code").maybeSingle()]);
   banned = (bn || []).map(x => ({ ...x })); bannedOrig = banned.map(x => x.name);
@@ -775,8 +866,37 @@ function closeAdmin() {
   $("adm").hidden = true; document.body.style.overflow = ""; draft = null; dirty = false;
 }
 $("adm").addEventListener("input", () => { dirty = true; });
+async function loadSubs() {
+  const { data, error } = await sb.from("profile_submissions").select("*").order("created_at");
+  subs = error ? [] : data; if (error) msg("Couldn't load profile submissions."); if (tab === "profiles") drawAdmin();
+}
+async function approveSub(x) {
+  let photo_url = (profiles.get(x.name) || {}).photo_url || null;
+  if (x.photo) {
+    const blob = await (await fetch(x.photo)).blob(), path = `${x.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${Date.now()}.jpg`;
+    const up = await sb.storage.from("player-photos").upload(path, blob, { contentType: blob.type || "image/jpeg", upsert: true });
+    if (up.error) throw up.error;
+    photo_url = sb.storage.from("player-photos").getPublicUrl(path).data.publicUrl;
+  }
+  const row = { name: x.name, photo_url, updated_at: new Date().toISOString(), bio: x.bio, quote: x.quote };
+  PFIELDS.forEach(([k]) => row[k] = x[k]);
+  const { error } = await sb.from("profiles").upsert(row); if (error) throw error;
+  await sb.from("profile_submissions").delete().eq("id", x.id);
+}
 $("adm").addEventListener("click", async e => {
   const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.subok || b.dataset.subno) {
+    const id = +(b.dataset.subok || b.dataset.subno), x = (subs || []).find(y => y.id === id); if (!x) return; b.disabled = true;
+    try { if (b.dataset.subok) await approveSub(x); else { const { error } = await sb.from("profile_submissions").delete().eq("id", id); if (error) throw error; } }
+    catch (err) { msg("Couldn't do that. Try again."); b.disabled = false; return; }
+    subs = subs.filter(y => y.id !== id); await loadProfiles(); render(); drawAdmin(); msg(b.dataset.subok ? `${x.name}'s profile is live.` : `${x.name}'s submission was rejected.`); return;
+  }
+  if (b.dataset.pubrm) {
+    const n = b.dataset.pubrm; if (!b.dataset.armed) { b.dataset.armed = 1; b.textContent = "Tap again to remove"; return; }
+    b.disabled = true; const { error } = await sb.from("profiles").delete().eq("name", n);
+    if (error) { msg("Couldn't remove it."); b.disabled = false; return; }
+    await loadProfiles(); render(); drawAdmin(); msg(`${n}'s profile was removed.`); return;
+  }
   if (b.dataset.tab) { readForm(); tab = b.dataset.tab; drawAdmin(); $("adm-body").scrollTop = 0; return; }
   if (b.id === "a-addg") { readForm(); draft.event.groups.push({ label: `Foursome ${draft.event.groups.length + 1}`, time: "", maybe: false }); dirty = true; drawAdmin(); return; }
   if (b.id === "a-delg") { readForm(); const gi = draft.event.groups.length - 1; if (signups.some(s => s.group_idx === gi)) { msg("Remove the players from the last foursome first."); return; } draft.event.groups.pop(); dirty = true; drawAdmin(); return; }
@@ -851,7 +971,7 @@ $("adm-save").addEventListener("click", async () => {
 /* ---------- start ---------- */
 (async () => {
   try { D = await loadData(); } catch (e) { $("hero-sub").textContent = "The site couldn't load. Refresh to try again."; return; }
-  await Promise.all([loadSignups(), loadScores()]); render(); syncBar(); flush();
+  await Promise.all([loadSignups(), loadScores(), loadProfiles()]); render(); syncBar(); flush();
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
   if (!sb) return;
   sb.channel("tt-live")
