@@ -1,0 +1,21 @@
+/* TRIAL: one serif font across the whole site. To revert, delete the serif-trial link in index.html. */
+:root{--display:"Gelasio",Georgia,"Times New Roman",serif;--mono:"Gelasio",Georgia,"Times New Roman",serif;--serif:"Gelasio",Georgia,"Times New Roman",serif}
+html,body,button,input,select,textarea{font-family:var(--serif)}
+*{font-variant-numeric:lining-nums tabular-nums}
+h1,h2,h3,.tile b,.ecard .ebody b,.dbadge b,nav b,.hero-btns a,.se-go,.start{font-weight:700;letter-spacing:.01em}
+h1{font-size:clamp(34px,7vw,64px)}
+h2{font-size:clamp(28px,5.5vw,48px)}
+h3{font-size:clamp(20px,4vw,28px)}
+.tile b{font-size:clamp(28px,6vw,44px)}
+.dbadge b{font-size:30px}
+.ecard .ebody b{font-size:22px}
+.hero-btns a{font-size:18px}
+.kicker,.list-h,.fact span,.gfacts span,.ticker,.crumb,nav .scroll a,.epill,.join-btn{letter-spacing:.08em}
+.hero h1.serif{font-family:var(--serif)}
+.lbr .n,.row .nm,.gp .n,.lb.big li span:nth-child(2){font-size:17px;font-weight:700;line-height:1.2}
+.rp b,.gfacts b{font-size:18px;line-height:1.2}
+.start,.se-go,.se-ok,.se-btn{font-size:18px;line-height:1.2}
+.se-hole b{font-size:30px}
+.row .pos{font-size:22px}
+footer b{font-size:22px}
+.board-top b{color:#fff}
