@@ -84,7 +84,17 @@ function icsHref(E) {
     : (() => { const n = dt(E.date); n.setDate(n.getDate() + 1); return [`DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${n.getFullYear()}${pad(n.getMonth() + 1)}${pad(n.getDate())}`]; })();
   const body = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Tampa Tour//EN", "BEGIN:VEVENT", `UID:tampatour-${d}@tampatourgolf.com`, `DTSTAMP:${utcStamp(new Date())}`, ...when,
     `SUMMARY:${ics("Tampa Tour: " + (E.name || "Tournament"))}`, E.course ? `LOCATION:${ics(E.course)}` : "", `DESCRIPTION:${ics((E.teeNote ? "Tee times " + E.teeNote + ". " : "") + "Pick your tee time and see scores at https://tampatourgolf.com")}`, "END:VEVENT", "END:VCALENDAR"].filter(Boolean).join("\r\n");
-  return "data:text/calendar;charset=utf-8," + encodeURIComponent(body);
+  return "https://zsdgfyuwvnmosbvpbnuv.supabase.co/functions/v1/ics?date=" + E.date;
+}
+/* Google Calendar link: same event, opens in the browser or the Google Calendar app */
+function gcalHref(E) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(E.date || "")) return "";
+  const d = E.date.replace(/-/g, ""), st = teeStart(E);
+  let dates;
+  if (st) { const s0 = tampaToUTC(E.date, st[0], st[1]), s1 = new Date(s0.getTime() + 5 * 36e5); dates = utcStamp(s0) + "/" + utcStamp(s1); }
+  else { const n = dt(E.date); n.setDate(n.getDate() + 1); dates = d + "/" + n.getFullYear() + pad(n.getMonth() + 1) + pad(n.getDate()); }
+  const q = new URLSearchParams({ action: "TEMPLATE", text: "Tampa Tour: " + (E.name || "Tournament"), dates, location: E.course || "", details: (E.teeNote ? "Tee times " + E.teeNote + ". " : "") + "Pick your tee time and see scores at https://tampatourgolf.com" });
+  return "https://calendar.google.com/calendar/render?" + q.toString();
 }
 
 /* ---------- season stats, worked out from past results ---------- */
@@ -197,7 +207,7 @@ function render() {
   $("hero-sub").textContent = `Our golf group's tournaments around Tampa Bay. Pick your tee time, keep score live and see who's leading the ${D.league.format ? D.league.format.replace(/^Individual /, "") : "season"}.`;
   $("next").innerHTML = `<div class="hero-btns"><a href="#/events">Events and tee times</a><a href="#/standings" class="alt">Standings</a></div>`;
   $("ev-h").textContent = E.name || "Next event";
-  $("ev-cal").innerHTML = cal ? `<a href="${cal}" download="tampa-tour-${esc(E.date)}.ics">Add to my calendar</a>` : "";
+  $("ev-cal").innerHTML = cal ? `<a href="${cal}" target="_blank" rel="noopener">Add to my calendar</a> <span class="cal-or">·</span> <a href="${gcalHref(E)}" target="_blank" rel="noopener">Google Calendar</a>` : "";
   $("ev-lead").textContent = days >= 0 ? `${E.name} on ${longDate}. ${E.field || ""}` : "The next event will be posted here soon.";
   $("ev-facts").innerHTML = `<div class="fact"><span>Date</span><b>${longDate}</b></div>
 <div class="fact"><span>Course</span><div><b>${esc(course)}</b>${!E.course && sl.length ? `<div class="short">${sl.map(c => `<span>${esc(c)}</span>`).join("")}</div>` : ""}</div></div>
@@ -434,7 +444,7 @@ function renderUpcoming(date) {
   const cal = icsHref({ date: x.date, name: x.name, course: x.course, groups: [] });
   el.innerHTML = `<a class="crumb" href="#/events">‹ Events</a><h2>${esc(x.name || "Tournament")}</h2>
   <div class="gfacts"><div><span>Date</span><b>${esc(dt(x.date).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" }))}</b></div><div><span>Course</span><b>${esc(x.course || "To be picked")}</b></div></div>
-  <p class="lead">Tee times and live scoring open here once this is the next event. Say you're in for it in the group chat.</p>${cal ? `<p><a class="btnlink" href="${cal}" download="tampa-tour-${esc(x.date)}.ics">Add to my calendar</a></p>` : ""}`;
+  <p class="lead">Tee times and live scoring open here once this is the next event. Say you're in for it in the group chat.</p>${cal ? `<p><a class="btnlink" href="${cal}" target="_blank" rel="noopener">Add to my calendar</a> <a class="btnlink" href="${gcalHref({ date: x.date, name: x.name, course: x.course, groups: [] })}" target="_blank" rel="noopener">Google Calendar</a></p>` : ""}`;
   return x.name || "Tournament";
 }
 
