@@ -912,13 +912,13 @@ async function approveSub(x) {
   let photo_url = (profiles.get(x.name) || {}).photo_url || null;
   if (x.photo) {
     const blob = await (await fetch(x.photo)).blob(), path = `${x.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${Date.now()}.jpg`;
-    const up = await sb.storage.from("player-photos").upload(path, blob, { contentType: blob.type || "image/jpeg", upsert: true });
-    if (up.error) throw up.error;
+    const up = await sb.storage.from("player-photos").upload(path, blob, { contentType: blob.type || "image/jpeg", upsert: false });
+    if (up.error) throw new Error("Photo upload failed: " + (up.error.message || up.error));
     photo_url = sb.storage.from("player-photos").getPublicUrl(path).data.publicUrl;
   }
   const row = { name: x.name, photo_url, updated_at: new Date().toISOString(), bio: x.bio, quote: null, home_course: null };
   PFIELDS.forEach(([k]) => row[k] = x[k]);
-  const { error } = await sb.from("profiles").upsert(row); if (error) throw error;
+  const { error } = await sb.from("profiles").upsert(row); if (error) throw new Error("Saving the profile failed: " + error.message);
   await sb.from("profile_submissions").delete().eq("id", x.id);
 }
 $("adm").addEventListener("click", async e => {
@@ -926,7 +926,7 @@ $("adm").addEventListener("click", async e => {
   if (b.dataset.subok || b.dataset.subno) {
     const id = +(b.dataset.subok || b.dataset.subno), x = (subs || []).find(y => y.id === id); if (!x) return; b.disabled = true;
     try { if (b.dataset.subok) await approveSub(x); else { const { error } = await sb.from("profile_submissions").delete().eq("id", id); if (error) throw error; } }
-    catch (err) { msg("Couldn't do that. Try again."); b.disabled = false; return; }
+    catch (err) { msg(`Couldn't ${b.dataset.subok ? "approve" : "reject"} ${x.name}'s profile. ${err && err.message ? err.message : ""} Tell Claude if this keeps happening.`); b.disabled = false; return; }
     subs = subs.filter(y => y.id !== id); await loadProfiles(); render(); drawAdmin(); msg(b.dataset.subok ? `${x.name}'s profile is live.` : `${x.name}'s submission was rejected.`); return;
   }
   if (b.dataset.pubrm) {
