@@ -719,3 +719,13 @@ header.band:has(.hero){padding-top:clamp(8px,2vw,24px)}
 .past-board .hint{color:#b9d3c2;margin:0;font-size:13px}
 .past-board .lbl{max-height:none;overflow:visible}
 .past-board .lbr .n{font-size:15px}
+/* refined scorecard marks: printed-card style, same size in every cell */
+.sym{box-sizing:border-box;display:inline-grid;place-items:center;width:1.85em;min-width:0;height:1.85em;line-height:1;font-weight:600;position:relative;border:0;border-radius:0;box-shadow:none;color:inherit;font-variant-numeric:lining-nums tabular-nums}
+.sym.e1,.sym.e2,.sym.b1,.sym.b2{border:1px solid currentColor}
+.sym.e1,.sym.e2{border-radius:50%}
+.sym.e2::after,.sym.b2::after{content:"";position:absolute;inset:-4px;border:1px solid currentColor;border-radius:inherit;pointer-events:none}
+.mini .sym,.sc-card .sym{width:1.85em;min-width:0;height:1.85em;font-size:12.5px}
+.sc-card .sym{font-size:15px}
+.mini .sym.e1,.mini .sym.e2,.mini .sym.b1,.mini .sym.b2{color:inherit}
+.mini td{padding:6px 7px}
+.sym{display:inline-block;text-align:center;vertical-align:middle;line-height:calc(1.85em - 2px);padding-top:.08em}
