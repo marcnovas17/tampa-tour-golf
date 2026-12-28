@@ -675,3 +675,4 @@ nav .brand{display:flex;align-items:center;gap:12px;color:inherit;text-decoratio
 .hero .logo.mark{aspect-ratio:68/86;width:min(30vw,130px);filter:none;object-fit:contain}
 nav img[src="logo-mark.svg"]{width:32px;height:40px;object-fit:contain}
 footer img[src="logo-mark.svg"]{object-fit:contain}
+nav .brand img.word{width:99px;height:36px;display:block}
