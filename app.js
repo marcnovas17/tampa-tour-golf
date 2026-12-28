@@ -397,9 +397,36 @@ function resultHTML(r) {
 function renderPast(i) {
   const r = D.results[i], el = $("past-body");
   if (!r) { el.innerHTML = `<a class="crumb" href="#/events">‹ Events</a><h2>Event not found</h2>`; return "Events"; }
-  el.innerHTML = `<a class="crumb" href="#/events">‹ Events</a><h2>${esc(r.t)}</h2>${resultHTML(r)}`;
+  pastIdx = i;
+  el.innerHTML = `<a class="crumb" href="#/events">‹ Events</a><h2>${esc(r.t)}</h2>${r.cards ? pastCardsHTML(r) : resultHTML(r)}`;
   return r.t;
 }
+/* past events with hole-by-hole cards (from Squabbit): gross / net toggle */
+let pastIdx = -1, pastNet = true;
+const pastOpen = new Set();
+function pastCardsHTML(r) {
+  const c = r.cards, P = c.par, pT = P.reduce((a, b) => a + b, 0), tot = a => a.reduce((x, y) => x + y, 0);
+  const meta = [r.fmt, r.course, c.tee ? c.tee + " tees" : ""].filter(Boolean).map(esc).join(" · ");
+  const rows = c.p.map(p => ({ name: p.n, ch: p.ch, g: p.g, nt: p.net, gross: tot(p.g), net: tot(p.net), toPar: tot(p.g) - pT, netToPar: tot(p.net) - pT, thru: 18 }));
+  const key = pastNet ? "netToPar" : "toPar", R = ranked(rows, key);
+  const head = `<tr><th>Hole</th>${P.map((_, i) => `<th>${i + 1}</th>`).join("")}<th>Tot</th></tr><tr><th>Par</th>${P.map(p => `<td>${p}</td>`).join("")}<td>${pT}</td></tr>`;
+  const line = (lab, a, on) => `<tr class="${on ? "on" : "off"}"><th>${lab}</th>${a.map((v, i) => `<td>${sym(v, P[i])}</td>`).join("")}<td>${tot(a)}</td></tr>`;
+  const seg = `<div class="seg" role="group" aria-label="Score type"><button type="button" data-pnet="0" aria-pressed="${!pastNet}">Gross</button><button type="button" data-pnet="1" aria-pressed="${pastNet}">Net</button></div>`;
+  let teams = "";
+  if (c.teams && c.teams.length) {
+    const T = c.teams.map(t => ({ ...t, total: tot(t.bb), tp: tot(t.bb) - pT })).sort((a, b) => a.total - b.total);
+    teams = `<div class="board past-board"><div class="board-top"><div><b>Teams · best ball net</b></div></div><ol class="lbl">${T.map((t, i) => { const open = pastOpen.has("team:" + t.n); return `<li><button type="button" class="lbr" data-pwho="team:${esc(t.n)}" aria-expanded="${open}"><span class="p">${i + 1}</span><span class="n">Team ${esc(t.n)}<small>${t.pl.map(esc).join(", ")}</small></span><span class="t">${t.total}</span><span class="s${t.tp < 0 ? " u" : ""}">${par(t.tp)}</span></button>${open ? `<div class="mini"><table>${head}${line("Best", t.bb, true)}</table></div>` : ""}</li>`; }).join("")}</ol></div>`;
+  }
+  const board = `<div class="board past-board"><div class="board-top"><div><b>${c.teams ? "Individual cards" : "Leaderboard"}</b></div>${seg}</div>
+    <ol class="lbl">${R.map(x => { const open = pastOpen.has(x.name); return `<li><button type="button" class="lbr" data-pwho="${esc(x.name)}" aria-expanded="${open}"><span class="p">${esc(x.pos)}</span><span class="n">${esc(x.name)}<small>Course handicap ${x.ch}</small></span><span class="t">${pastNet ? x.net : x.gross}</span><span class="s${x[key] < 0 ? " u" : ""}">${par(x[key])}<small>${pastNet ? "Gross " + par(x.toPar) : "Net " + par(x.netToPar)}</small></span></button>${open ? `<div class="mini"><table>${head}${line("Gross", x.g, !pastNet)}${line("Net", x.nt, pastNet)}</table></div>` : ""}</li>`; }).join("")}</ol>
+    <p class="hint">Tap a name for the hole-by-hole card. Scores from ${esc(c.src || "the scorecards")}${c.tee ? ", " + esc(c.tee) + " tees" : ""}.</p></div>`;
+  return `<p class="lead">${esc(r.date || "Date to be added")}${meta ? ` · ${meta}` : ""}</p>${teams}${board}${r.more ? `<p class="note">${esc(r.more)}</p>` : ""}`;
+}
+$("past-body").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b || pastIdx < 0) return;
+  if (b.dataset.pnet) { pastNet = b.dataset.pnet === "1"; renderPast(pastIdx); return; }
+  if (b.dataset.pwho) { const n = b.dataset.pwho; pastOpen.has(n) ? pastOpen.delete(n) : pastOpen.add(n); renderPast(pastIdx); }
+});
 function renderUpcoming(date) {
   const x = (D.schedule || []).find(y => y && y.date === date), el = $("up-body");
   if (!x) { el.innerHTML = `<a class="crumb" href="#/events">‹ Events</a><h2>Event not found</h2><p class="lead">It may have moved. Check the Events list.</p>`; return "Events"; }
@@ -657,7 +684,7 @@ function readForm() {
   if (tab === "results" && $("res-ed")) draft.results = draft.results.map((r, i) => {
     const teams = $(`a-r${i}-teams`).checked;
     const rows = lines(v(`a-r${i}-rows`)).map(l => { if (teams && /^-/.test(l)) { const c = csv(l.replace(/^-\s*/, "")); return ["", c.slice(0, -1).join(", ") || c[0], c.length > 1 ? c.at(-1) : ""]; } const c = csv(l); return c.length >= 3 ? [c[0], c.slice(1, -1).join(", "), c.at(-1)] : ["", c[0], c[1] || ""]; });
-    return { t: v(`a-r${i}-t`).trim() || "Event", date: v(`a-r${i}-date`).trim(), fmt: v(`a-r${i}-fmt`).trim(), course: v(`a-r${i}-course`).trim(), n: Number(v(`a-r${i}-n`)) || 0, more: v(`a-r${i}-more`).trim(), teams, rows };
+    return { ...r, t: v(`a-r${i}-t`).trim() || "Event", date: v(`a-r${i}-date`).trim(), fmt: v(`a-r${i}-fmt`).trim(), course: v(`a-r${i}-course`).trim(), n: Number(v(`a-r${i}-n`)) || 0, more: v(`a-r${i}-more`).trim(), teams, rows };
   });
   if (tab === "roster" && $("a-ro")) draft.roster = lines(v("a-ro")).map(l => { const c = csv(l); const n = Number(c.at(-1)); return [c.slice(0, -1).join(", ") || c[0], isNaN(n) ? 0 : n]; }).filter(x => x[0]);
   if (tab === "settings" && $("a-gc")) groupCode = v("a-gc").trim();

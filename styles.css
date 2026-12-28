@@ -710,3 +710,12 @@ header.band:has(.hero){padding-top:clamp(8px,2vw,24px)}
 /* net rows: always dark green on cream, also in dark mode */
 .sc-card tr.net td,.sc-card tr.net th{background:#e9e4d2;color:#0b3320}
 .sc-card tr.net .sym,.sc-card tr.net td *{color:#0b3320}
+/* past event cards */
+.past-board{margin:14px 0}
+.past-board .board-top b{color:#fff}
+.past-board .lbr .n small{display:block;font-size:12px;font-weight:400;color:#b9d3c2;text-transform:none;letter-spacing:0}
+.past-board .mini tr.off td{opacity:.55}
+.past-board .mini tr.on th{color:var(--gold)}
+.past-board .hint{color:#b9d3c2;margin:0;font-size:13px}
+.past-board .lbl{max-height:none;overflow:visible}
+.past-board .lbr .n{font-size:15px}
