@@ -515,7 +515,7 @@ function renderProfileForm() {
   fill(); $("pf-name").addEventListener("change", fill);
   $("pf-file").addEventListener("change", async e => {
     const f = e.target.files[0]; if (!f) return; $("pf-msg").textContent = "Getting your photo ready…";
-    try { pfPhoto = await shrinkPhoto(f); $("pf-prev").outerHTML = `<img class="av lg" id="pf-prev" src="${pfPhoto}" alt="">`; $("pf-msg").textContent = ""; }
+    try { const out = await cropPhoto(f); e.target.value = ""; if (!out) { $("pf-msg").textContent = ""; return; } pfPhoto = out; $("pf-prev").outerHTML = `<img class="av lg" id="pf-prev" src="${pfPhoto}" alt="">`; $("pf-msg").textContent = ""; }
     catch (err) { pfPhoto = null; $("pf-msg").textContent = "That photo couldn't be read. Try a different one."; }
   });
   $("pf").addEventListener("submit", async e => {
@@ -531,6 +531,46 @@ function renderProfileForm() {
     el.innerHTML = `<a class="crumb" href="#/roster">‹ Roster</a><h2>Got it, ${esc(n.split(" ")[0])}</h2><p class="lead">Your profile goes up as soon as Marc approves it.</p><p><a class="btnlink" href="#/roster">Back to the roster</a></p>`;
   });
   return "Build your profile";
+}
+/* crop step: drag and pinch (or the slider) to frame the face in a circle, then Use photo */
+function cropPhoto(file) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("bad image")); };
+    img.onload = () => {
+      const w = img.naturalWidth, h = img.naturalHeight, ov = document.createElement("div");
+      ov.className = "crop-ov"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-label", "Crop your photo");
+      ov.innerHTML = `<div class="crop-box"><h3>Frame your photo</h3><p class="hint">Drag to move. Pinch or use the slider to zoom.</p><div class="crop-vp"><img alt="" draggable="false"><span class="crop-ring"></span></div>
+        <label class="crop-zoom"><span>Zoom</span><input type="range" min="1" max="4" step="0.01" value="1"></label>
+        <div class="row-btns"><button type="button" class="ghost" data-c="cancel">Cancel</button><button type="button" class="save" data-c="use">Use photo</button></div></div>`;
+      document.body.appendChild(ov); document.body.style.overflow = "hidden";
+      const vp = ov.querySelector(".crop-vp"), im = ov.querySelector("img"), zr = ov.querySelector("input");
+      im.src = url; im.style.width = w + "px"; im.style.height = h + "px";
+      let V = vp.clientWidth, base = V / Math.min(w, h), z = 1, ox = 0, oy = 0;
+      const clamp = () => { const dw = w * base * z, dh = h * base * z; ox = Math.max(-(dw - V) / 2, Math.min((dw - V) / 2, ox)); oy = Math.max(-(dh - V) / 2, Math.min((dh - V) / 2, oy)); };
+      const draw = () => { clamp(); im.style.transform = `translate(-50%,-50%) translate(${ox}px,${oy}px) scale(${base * z})`; zr.value = z; };
+      const setZ = nz => { const k = Math.max(1, Math.min(4, nz)) / z; ox *= k; oy *= k; z *= k; draw(); };
+      draw();
+      const pts = new Map(); let last = null;
+      const snap = () => { const a = [...pts.values()]; return a.length > 1 ? { x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2, d: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) } : a.length ? { x: a[0].x, y: a[0].y, d: 0 } : null; };
+      vp.addEventListener("pointerdown", e => { vp.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); last = snap(); e.preventDefault(); });
+      vp.addEventListener("pointermove", e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); const n = snap();
+        if (last && n) { ox += n.x - last.x; oy += n.y - last.y; if (n.d && last.d) setZ(z * n.d / last.d); else draw(); } last = n; });
+      const up = e => { pts.delete(e.pointerId); last = snap(); };
+      vp.addEventListener("pointerup", up); vp.addEventListener("pointercancel", up);
+      vp.addEventListener("wheel", e => { e.preventDefault(); setZ(z * (e.deltaY < 0 ? 1.08 : 1 / 1.08)); }, { passive: false });
+      zr.addEventListener("input", () => setZ(+zr.value));
+      const done = out => { ov.remove(); document.body.style.overflow = ""; URL.revokeObjectURL(url); res(out); };
+      ov.addEventListener("click", e => {
+        const c = e.target.closest("[data-c]"); if (!c) return;
+        if (c.dataset.c === "cancel") return done(null);
+        const k = base * z, side = V / k, sx = w / 2 + (-V / 2 - ox) / k, sy = h / 2 + (-V / 2 - oy) / k, cv = document.createElement("canvas");
+        cv.width = cv.height = Math.round(Math.min(640, side)); cv.getContext("2d").drawImage(img, sx, sy, side, side, 0, 0, cv.width, cv.height);
+        done(cv.toDataURL("image/jpeg", 0.82));
+      });
+    };
+    img.src = url;
+  });
 }
 function shrinkPhoto(file) {
   return new Promise((res, rej) => {
