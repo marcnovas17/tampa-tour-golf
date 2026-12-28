@@ -20,10 +20,11 @@ const sb = (C.supabaseUrl && C.supabaseAnonKey && window.supabase) ? window.supa
 
 let D = null, signups = [], scores = [], isAdmin = false, lbNet = true, lbOpen = new Set();
 // a practice event for trying the scorecard; scores stay on the phone. Set TEST to null to remove it.
-const TEST = { name: "TEST – Heritage Isles", course: "Heritage Isles Golf", groups: [
+const TEST_EVENT = { name: "TEST – Heritage Isles", course: "Heritage Isles Golf", groups: [
   { label: "Foursome 1", time: "8:03 am", players: ["Marc Novas", "Zach Brown", "Alex Pearson", "Oliver Hart"] },
   { label: "Foursome 2", time: "8:12 am", players: ["Jackson Baird", "Brendan Bonno", "Jared Frodel", "Chris Martini"] },
   { label: "Foursome 3", time: "8:21 am", players: ["Jarrett Prachel", "Reed Coughenour", "Killian McCray", "Mason Fanning"] }] };
+const TEST = null; // test event removed (Dec 28); set to TEST_EVENT to bring it back
 const fieldList = () => { const l = (D.event.inList || []).filter(Boolean); return l.length ? l : D.roster.map(x => x[0]); };
 const myKey = () => `tt-spot-${D.event.date}`;
 const mine = () => store.get(myKey());
@@ -202,7 +203,7 @@ function render() {
 <div class="fact"><span>Course</span><div><b>${esc(course)}</b>${!E.course && sl.length ? `<div class="short">${sl.map(c => `<span>${esc(c)}</span>`).join("")}</div>` : ""}</div></div>
 <div class="fact"><span>Tee times</span><b>${esc(E.teeNote || "See the tee sheet")}</b></div>
 <div class="fact"><span>Field</span><b>${E.groups.length} foursome${E.groups.length === 1 ? "" : "s"}, up to ${total} players</b></div>
-${inList.length ? `<div class="fact"><span>Who's in</span><b>${inList.length} confirmed</b></div>` : ""}
+${inList.length ? `<div class="fact"><span>Who's in</span><b>${inList.length} confirmed${signups.some(y => inList.includes(y.name)) ? "" : ", tee times not picked yet"}</b></div>` : ""}
 <div class="fact"><span>Scoring</span><div><b>Live on this site</b><br>Open your foursome below and tap Start round.</div></div>`;
   const hcpIdx = n => { const r = (D.roster || []).find(x => x[0] === n); return r && r[1] !== "" && r[1] != null && !isNaN(Number(r[1])) ? Number(r[1]) : null; };
   const spotOf = n => { const x = signups.find(y => y.name === n); if (!x) return ""; const g = E.groups[x.group_idx]; return g ? (g.time || g.label) : ""; };
@@ -241,7 +242,7 @@ ${inList.length ? `<div class="fact"><span>Who's in</span><b>${inList.length} co
   } else $("st-p").textContent = "";
   const max = ranked[0]?.[1] || 1;
   $("rows").innerHTML = S.map(x => `<div class="row"><span class="pos">${posOf(x[1])}</span><span class="nm">${esc(x[0])}</span><div class="bar"><i style="width:${Math.max(0, x[1]) / max * 100}%"></i></div><span class="pts">${esc(x[1])}</span></div>`).join("");
-  $("st-zero").textContent = zero.length && ranked.length ? "Everyone on the roster is listed. Points come from the top four in each stroke play event." : "";
+  $("st-zero").textContent = "";
   $("st-note").textContent = [Object.keys(pend).length ? `Includes points from ${D.event.name || "the last event"}, worked out automatically from net scores.` : "", D.league.note || ""].filter(Boolean).join(" ");
 
   const R = D.results;
@@ -273,7 +274,7 @@ function parseRoute() {
   if (!p.length) return { v: "home" };
   if (p[0] === "event" && p[1] === "g" && /^\d+$/.test(p[2] || "")) return { v: "group", g: +p[2] };
   if (p[0] === "event") return { v: "event" };
-  if (p[0] === "test" && TEST) return { v: "test" };
+  if (p[0] === "test") return TEST ? { v: "test" } : { v: "events" };
   if (p[0] === "past" && /^\d+$/.test(p[1] || "")) return { v: "past", i: +p[1] };
   if (p[0] === "upcoming" && /^\d{4}-\d{2}-\d{2}$/.test(p[1] || "")) return { v: "upcoming", date: p[1] };
   return VIEWS[p[0]] !== undefined ? { v: p[0] } : { v: "home" };
