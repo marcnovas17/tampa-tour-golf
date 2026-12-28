@@ -473,7 +473,7 @@ function renderUpcoming(date) {
 /* ---------- player profiles ---------- */
 const initials = n => String(n).split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join("").toUpperCase();
 const avatar = (n, cls = "") => { const p = profiles.get(n); return p && p.photo_url ? `<img class="av ${cls}" src="${esc(p.photo_url)}" alt="" loading="lazy">` : `<span class="av ${cls}" aria-hidden="true">${esc(initials(n))}</span>`; };
-const PFIELDS = [["hometown", "Hometown"], ["home_course", "Home course"], ["college", "School"], ["best_round", "Best round"], ["club", "Club he trusts most"], ["weakness", "Golf weakness"]];
+const PFIELDS = [["hometown", "Hometown"], ["home_course", "Home course"], ["college", "College"], ["best_round", "Best round"], ["club", "Club he trusts most"], ["weakness", "Golf weakness"]];
 function playerStats(n) {
   const R = D.results, played = R.filter(r => r.rows.some(x => String(x[1] || "").trim() === n));
   const st = seasonStats(R).find(p => p.name === n);
