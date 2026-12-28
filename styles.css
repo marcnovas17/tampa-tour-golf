@@ -707,3 +707,6 @@ header.band:has(.hero){padding-top:clamp(8px,2vw,24px)}
  .hero .sub{margin:12px 0 16px;font-size:16px;text-align:left}
  .hero-btns{justify-content:flex-start}
 }
+/* net rows: always dark green on cream, also in dark mode */
+.sc-card tr.net td,.sc-card tr.net th{background:#e9e4d2;color:#0b3320}
+.sc-card tr.net .sym,.sc-card tr.net td *{color:#0b3320}
