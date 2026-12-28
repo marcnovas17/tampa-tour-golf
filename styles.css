@@ -745,3 +745,6 @@ header.band:has(.hero){padding-top:clamp(8px,2vw,24px)}
 .lbr .s small{white-space:nowrap}
 .past-board .lbr{column-gap:10px}
 .dlg[open]{position:fixed;inset:0;margin:auto;height:fit-content;max-height:90vh;z-index:1000}
+/* field box: roomier inner padding and column gutter */
+#ev-field.ftab-wrap{padding:18px 22px 8px}
+#ev-field .fgrid{column-gap:28px}
