@@ -802,3 +802,4 @@ dl.pfacts{margin:0 0 18px;padding:0;border:0;border-top:1px solid var(--line)}
 dl.pfacts>div{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:12px;align-items:baseline;padding:11px 0;border-bottom:1px solid var(--line)}
 dl.pfacts dt{margin:0;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:light-dark(#9a6b00,#f6b51e);white-space:nowrap}
 dl.pfacts dd{margin:0;font-size:17px;line-height:1.35;text-transform:none;letter-spacing:0;font-weight:500;overflow-wrap:anywhere}
+.pf-btns{display:flex;flex-direction:column;gap:8px;align-items:flex-start}

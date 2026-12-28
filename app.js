@@ -495,28 +495,33 @@ function renderPlayer(n) {
   <p><a class="btnlink" href="#/profile?n=${encodeURIComponent(name)}">${facts || p.bio ? "Update this profile" : "Build this profile"}</a></p>`;
   return name;
 }
-let pfPhoto = null;
+let pfPhoto = null, pfFile = null, pfCrop = null;
 function renderProfileForm() {
   const el = $("pform-body"), q = new URLSearchParams((location.hash.split("?")[1]) || ""), names = (D.roster || []).map(x => x[0]).sort((a, b) => a.split(" ").slice(-1)[0].localeCompare(b.split(" ").slice(-1)[0]));
   const pre = q.get("n") && names.includes(q.get("n")) ? q.get("n") : (store.get("tt-name") && names.includes(store.get("tt-name")) ? store.get("tt-name") : "");
-  pfPhoto = null;
+  pfPhoto = null; pfFile = null; pfCrop = null;
   el.innerHTML = `<a class="crumb" href="#/roster">‹ Roster</a><h2>Build your profile</h2>
   <p class="lead">Pick your name, add a photo and a few answers. Marc checks it before it shows on the roster.</p>
   <form id="pf" class="pform">
     <label class="f"><span>Your name</span><select id="pf-name" required><option value="">Choose your name</option>${names.map(n => `<option${n === pre ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
-    <div class="pf-photo"><span class="av lg" id="pf-prev">?</span><label class="btnlink ghost">Choose photo<input type="file" id="pf-file" accept="image/*" hidden></label></div>
+    <div class="pf-photo"><span class="av lg" id="pf-prev">?</span><div class="pf-btns"><label class="btnlink ghost">Choose photo<input type="file" id="pf-file" accept="image/*" hidden></label><button type="button" class="btnlink ghost" id="pf-recrop" hidden>Adjust crop</button></div></div>
     ${PFIELDS.map(([k, l]) => `<label class="f"><span>${l}</span><input id="pf-${k}" maxlength="${k === "weakness" ? 80 : 60}" placeholder="${{ hometown: "Tampa, FL", college: "USF", best_round: "78 at Heritage Isles", club: "56° wedge", weakness: "Three-putts" }[k]}"></label>`).join("")}
     <label class="f"><span>Short bio (a few sentences)</span><textarea id="pf-bio" rows="4" maxlength="600"></textarea></label>
     <button type="submit" class="save" id="pf-go">Send for approval</button>
     <p class="hint" id="pf-msg" role="status"></p>
   </form>`;
   const fill = () => { const n = $("pf-name").value, p = profiles.get(n) || {}; PFIELDS.forEach(([k]) => $(`pf-${k}`).value = p[k] || ""); $("pf-bio").value = p.bio || "";
-    $("pf-prev").outerHTML = p.photo_url ? `<img class="av lg" id="pf-prev" src="${esc(p.photo_url)}" alt="">` : `<span class="av lg" id="pf-prev">${n ? esc(initials(n)) : "?"}</span>`; };
+    if (!pfPhoto) $("pf-prev").outerHTML = p.photo_url ? `<img class="av lg" id="pf-prev" src="${esc(p.photo_url)}" alt="">` : `<span class="av lg" id="pf-prev">${n ? esc(initials(n)) : "?"}</span>`; };
   fill(); $("pf-name").addEventListener("change", fill);
   $("pf-file").addEventListener("change", async e => {
     const f = e.target.files[0]; if (!f) return; $("pf-msg").textContent = "Getting your photo ready…";
-    try { const out = await cropPhoto(f); e.target.value = ""; if (!out) { $("pf-msg").textContent = ""; return; } pfPhoto = out; $("pf-prev").outerHTML = `<img class="av lg" id="pf-prev" src="${pfPhoto}" alt="">`; $("pf-msg").textContent = ""; }
+    try { const out = await cropPhoto(f); e.target.value = ""; if (!out) { $("pf-msg").textContent = ""; return; } pfFile = f; pfCrop = out.state; pfPhoto = out.data; $("pf-recrop").hidden = false; $("pf-prev").outerHTML = `<img class="av lg" id="pf-prev" src="${pfPhoto}" alt="">`; $("pf-msg").textContent = ""; }
     catch (err) { pfPhoto = null; $("pf-msg").textContent = "That photo couldn't be read. Try a different one."; }
+  });
+  $("pf-recrop").addEventListener("click", async () => {
+    if (!pfFile) return;
+    const out = await cropPhoto(pfFile, pfCrop).catch(() => null); if (!out) return;
+    pfCrop = out.state; pfPhoto = out.data; $("pf-prev").outerHTML = `<img class="av lg" id="pf-prev" src="${pfPhoto}" alt="">`;
   });
   $("pf").addEventListener("submit", async e => {
     e.preventDefault(); const n = $("pf-name").value; if (!n) { $("pf-msg").textContent = "Pick your name first."; return; }
@@ -533,7 +538,7 @@ function renderProfileForm() {
   return "Build your profile";
 }
 /* crop step: drag and pinch (or the slider) to frame the face in a circle, then Use photo */
-function cropPhoto(file) {
+function cropPhoto(file, prev) {
   return new Promise((res, rej) => {
     const url = URL.createObjectURL(file), img = new Image();
     img.onerror = () => { URL.revokeObjectURL(url); rej(new Error("bad image")); };
@@ -546,7 +551,7 @@ function cropPhoto(file) {
       document.body.appendChild(ov); document.body.style.overflow = "hidden";
       const vp = ov.querySelector(".crop-vp"), im = ov.querySelector("img"), zr = ov.querySelector("input");
       im.src = url; im.style.width = w + "px"; im.style.height = h + "px";
-      let V = vp.clientWidth, base = V / Math.min(w, h), z = 1, ox = 0, oy = 0;
+      let V = vp.clientWidth, base = V / Math.min(w, h), z = prev ? prev.z : 1, ox = prev ? prev.x * V : 0, oy = prev ? prev.y * V : 0;
       const clamp = () => { const dw = w * base * z, dh = h * base * z; ox = Math.max(-(dw - V) / 2, Math.min((dw - V) / 2, ox)); oy = Math.max(-(dh - V) / 2, Math.min((dh - V) / 2, oy)); };
       const draw = () => { clamp(); im.style.transform = `translate(-50%,-50%) translate(${ox}px,${oy}px) scale(${base * z})`; zr.value = z; };
       const setZ = nz => { const k = Math.max(1, Math.min(4, nz)) / z; ox *= k; oy *= k; z *= k; draw(); };
@@ -566,7 +571,7 @@ function cropPhoto(file) {
         if (c.dataset.c === "cancel") return done(null);
         const k = base * z, side = V / k, sx = w / 2 + (-V / 2 - ox) / k, sy = h / 2 + (-V / 2 - oy) / k, cv = document.createElement("canvas");
         cv.width = cv.height = Math.round(Math.min(640, side)); cv.getContext("2d").drawImage(img, sx, sy, side, side, 0, 0, cv.width, cv.height);
-        done(cv.toDataURL("image/jpeg", 0.82));
+        done({ data: cv.toDataURL("image/jpeg", 0.82), state: { z, x: ox / V, y: oy / V } });
       });
     };
     img.src = url;
