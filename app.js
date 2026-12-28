@@ -19,6 +19,8 @@ const C = window.TT_CONFIG || {};
 const sb = (C.supabaseUrl && C.supabaseAnonKey && window.supabase) ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey) : null;
 
 let D = null, signups = [], scores = [], isAdmin = false, lbNet = true, lbOpen = new Set();
+let stSeason = null; // null = current season
+const curSeason = () => +(D.league && D.league.season) || new Date().getFullYear();
 // a practice event for trying the scorecard; scores stay on the phone. Set TEST to null to remove it.
 const TEST_EVENT = { name: "TEST – Heritage Isles", course: "Heritage Isles Golf", groups: [
   { label: "Foursome 1", time: "8:03 am", players: ["Marc Novas", "Zach Brown", "Alex Pearson", "Oliver Hart"] },
@@ -239,35 +241,43 @@ ${inList.length ? `<div class="fact"><span>Who's in</span><b>${inList.length} co
   $("sc-open").hidden = !(sb && (days === 0 || (isAdmin && days < 0)));
   renderBoard(days);
 
-  // standings
-  const pend = pendingPoints(), base = addPoints(D.standings, pend);
-  const S = [...base, ...(D.roster || []).filter(r => !base.some(x => x[0] === r[0])).map(r => [r[0], 0])].sort((a, b) => b[1] - a[1] || a[0].split(" ").slice(-1)[0].localeCompare(b[0].split(" ").slice(-1)[0]));
+  // standings (season picker: current season, or an archived one from D.seasons)
+  const CUR = curSeason(), arch = stSeason && (D.seasons || []).find(x => x.year === stSeason);
+  const yrs = [CUR, ...(D.seasons || []).map(x => x.year).filter(y => y !== CUR)].sort((a, b) => b - a);
+  $("st-season").innerHTML = yrs.length > 1 ? `<div class="seg" role="group" aria-label="Season">${yrs.map(y => `<button type="button" data-season="${y}" aria-pressed="${(arch ? arch.year : CUR) === y}">${y}</button>`).join("")}</div>` : "";
+  const lastChamp = (D.seasons || []).filter(x => x.champion).sort((a, b) => b.year - a.year)[0];
+  const pend = arch ? {} : pendingPoints(), base = arch ? arch.standings : addPoints(D.standings, pend);
+  const S = [...base, ...(arch ? [] : (D.roster || []).filter(r => !base.some(x => x[0] === r[0])).map(r => [r[0], 0]))].sort((a, b) => b[1] - a[1] || a[0].split(" ").slice(-1)[0].localeCompare(b[0].split(" ").slice(-1)[0]));
   const ranked = S.filter(x => x[1] > 0), zero = S.filter(x => !(x[1] > 0));
   const posOf = v => { const i = S.findIndex(y => y[1] === v); return (S.filter(y => y[1] === v).length > 1 ? "T" : "") + (i + 1); };
-  $("st-h").textContent = ranked.length ? `${ranked[0][0]} leads the ${D.league.format ? D.league.format.replace(/^Individual /, "") : "standings"}` : "Standings";
+  const cup = D.league.format ? D.league.format.replace(/^Individual /, "") : "standings";
+  $("st-h").textContent = arch ? (arch.champion ? `${arch.champion} won the ${arch.year} ${cup}` : `${arch.year} standings`) : ranked.length ? `${ranked[0][0]} leads the ${CUR} ${cup}` : `The ${CUR} ${cup}`;
   if (ranked.length > 1) {
     const top = ranked[0][1], tiedTop = ranked.filter(x => x[1] === top);
     if (tiedTop.length > 1) $("st-p").textContent = `${tiedTop.map(x => x[0]).join(" and ")} are tied on ${top} points.`;
     else { const sec = ranked.filter(x => x[1] === ranked[1][1]); $("st-p").textContent = `${top} points, ${top - ranked[1][1]} clear of ${sec.map(x => x[0]).join(" and ")}${sec.length > 1 ? `, tied for second on ${ranked[1][1]}` : ""}.`; }
-  } else $("st-p").textContent = "";
+  } else $("st-p").textContent = arch ? "" : `Everyone starts the ${CUR} season at zero${D.event && (D.event.date || "").startsWith(String(CUR)) ? `. First up: ${D.event.name}, ${dt(D.event.date).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : ""}.${lastChamp ? ` ${lastChamp.champion} is the ${lastChamp.year} champion.` : ""}`;
+  if (!arch && ranked.length > 1 && lastChamp) $("st-p").textContent += ` ${lastChamp.champion} is the ${lastChamp.year} champion.`;
   const max = ranked[0]?.[1] || 1;
-  $("rows").innerHTML = S.map(x => `<div class="row"><span class="pos">${posOf(x[1])}</span><span class="nm">${esc(x[0])}</span><div class="bar"><i style="width:${Math.max(0, x[1]) / max * 100}%"></i></div><span class="pts">${esc(x[1])}</span></div>`).join("");
+  $("rows").innerHTML = S.map(x => `<div class="row"><span class="pos">${x[1] > 0 ? posOf(x[1]) : "–"}</span><span class="nm">${esc(x[0])}${arch && arch.champion === x[0] ? ` <span class="champ-tag">Champion</span>` : ""}</span><div class="bar"><i style="width:${Math.max(0, x[1]) / max * 100}%"></i></div><span class="pts">${esc(x[1])}</span></div>`).join("");
   $("st-zero").textContent = "";
   $("st-note").textContent = [Object.keys(pend).length ? `Includes points from ${D.event.name || "the last event"}, worked out automatically from net scores.` : "", D.league.note || ""].filter(Boolean).join(" ");
 
-  const R = D.results;
+  const R = D.results, yearOf = r => +(parseLong(r.date) || "0").slice(0, 4), RS = R.filter(r => yearOf(r) === (arch ? arch.year : CUR));
   renderEvents(days, total);
   $("tile-events").textContent = days >= 0 ? `Next up: ${E.name}, ${dt(E.date).toLocaleDateString("en-US", { month: "short", day: "numeric" })}. Tee times and live scoring.` : "Upcoming tournaments, tee times and past results.";
-  $("tile-stand").textContent = ranked.length ? `${ranked[0][0]} leads with ${ranked[0][1]} points.` : "The season race and stats.";
+  const curTop = arch ? null : ranked[0];
+  $("tile-stand").textContent = curTop ? `${curTop[0]} leads ${CUR} with ${curTop[1]} points.` : lastChamp ? `${lastChamp.champion} won ${lastChamp.year}. ${CUR} starts at zero.` : "The season race and stats.";
   $("tile-roster").textContent = `${D.roster.length} players and their handicaps.`;
-  const played = R.length, lead = ranked[0];
-  $("ticker").innerHTML = [`<span><b>${D.roster.length}</b> players</span>`, `<span><b>${played}</b> event${played === 1 ? "" : "s"} played</span>`, lead ? `<span>Leader <b>${esc(lead[0])}</b> ${lead[1]} pts</span>` : "", D.league.format ? `<span>${esc(D.league.format)}</span>` : ""].filter(Boolean).join("");
+  const played = R.filter(r => yearOf(r) === CUR).length, lead = curTop;
+  $("ticker").innerHTML = [`<span><b>${D.roster.length}</b> players</span>`, `<span><b>${played}</b> event${played === 1 ? "" : "s"} played in ${CUR}</span>`, lead ? `<span>Leader <b>${esc(lead[0])}</b> ${lead[1]} pts</span>` : "", lastChamp ? `<span>${lastChamp.year} champ <b>${esc(lastChamp.champion)}</b></span>` : "", D.league.format ? `<span>${esc(D.league.format)}</span>` : ""].filter(Boolean).join("");
   // roster
   const RO = [...D.roster].sort((a, b) => a[1] - b[1]);
   $("rost-lead").textContent = `All ${RO.length} players, by handicap index.`;
   $("rost").innerHTML = RO.map(x => `<div class="rp"><b>${esc(x[0])}</b><div class="hb"><i style="width:${Math.min(100, Math.max(0, x[1]) / 40 * 100)}%"></i></div><span>${Number(x[1]).toFixed(1)}</span></div>`).join("");
   // season stats
-  const ST = seasonStats(R), indiv = R.filter(r => !r.teams).length;
+  const ST = seasonStats(RS), indiv = RS.filter(r => !r.teams).length;
+  $("stats-h").textContent = `${arch ? arch.year : CUR} season stats`;
   $("stats-lead").textContent = ST.length ? `Every player's season across the ${words[indiv] ? words[indiv].toLowerCase() : indiv} stroke play event${indiv === 1 ? "" : "s"}, sorted by average score to par.` : "Stats show up here once results are posted.";
   $("stats-t").innerHTML = ST.length ? `<thead><tr><th scope="col">Player</th><th scope="col">Events</th><th scope="col">Avg</th><th scope="col">Low</th><th scope="col">Best finish</th><th scope="col">Wins</th><th scope="col">Top 3</th></tr></thead><tbody>${ST.map(p => `<tr><th scope="row">${esc(p.name)}</th><td>${p.n}</td><td>${par(p.avg)}</td><td>${par(p.low)}</td><td>${p.best ? esc(p.best.label) : "–"}</td><td>${p.wins || "–"}</td><td>${p.top3 || "–"}</td></tr>`).join("")}</tbody>` : "";
   $("stats-note").textContent = R.some(r => r.teams) ? "Team events count toward the standings but not these stats." : "";
@@ -433,6 +443,10 @@ function pastCardsHTML(r) {
     <p class="hint">Tap a name for the hole-by-hole card. Scores from ${esc(c.src || "the scorecards")}${c.tee ? ", " + esc(c.tee) + " tees" : ""}.</p></div>`;
   return `<p class="lead">${esc(r.date || "Date to be added")}${meta ? ` · ${meta}` : ""}</p>${teams}${board}${r.more ? `<p class="note">${esc(r.more)}</p>` : ""}`;
 }
+$("st-season").addEventListener("click", e => {
+  const b = e.target.closest("[data-season]"); if (!b) return;
+  const y = +b.dataset.season; stSeason = y === curSeason() ? null : y; render();
+});
 $("past-body").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b || pastIdx < 0) return;
   if (b.dataset.pnet) { pastNet = b.dataset.pnet === "1"; renderPast(pastIdx); return; }

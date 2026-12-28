@@ -748,3 +748,8 @@ header.band:has(.hero){padding-top:clamp(8px,2vw,24px)}
 /* field box: roomier inner padding and column gutter */
 #ev-field.ftab-wrap{padding:18px 22px 8px}
 #ev-field .fgrid{column-gap:28px}
+/* season picker + champion tag */
+.st-season{margin:0 0 10px}
+.st-season:empty{display:none}
+.champ-tag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:#f6b51e;color:#0b3320;font-size:.68em;font-weight:700;letter-spacing:.04em;text-transform:uppercase;vertical-align:middle}
+.st-season .seg{display:inline-flex;width:auto}

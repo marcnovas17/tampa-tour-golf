@@ -24,7 +24,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Gelasio:wght@400;500;600;700&family=Big+Shoulders+Display:wght@700;800;900&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=33">
+<link rel="stylesheet" href="styles.css?v=34">
 <link rel="stylesheet" href="serif-trial.css?v=3">
 </head>
 <body>
@@ -128,6 +128,7 @@
 
 <section id="standings" class="stand band" data-view="standings">
   <div class="wrap">
+    <div id="st-season" class="st-season"></div>
     <h2 id="st-h">Standings</h2>
     <p class="lead" id="st-p"></p>
     <div class="rows" id="rows"></div>
@@ -138,7 +139,7 @@
 
 <section id="stats" class="band" data-view="standings">
   <div class="wrap">
-    <h2>Season stats</h2>
+    <h2 id="stats-h">Season stats</h2>
     <p class="lead" id="stats-lead"></p>
     <div class="stats-wrap"><table class="stats" id="stats-t"></table></div>
     <p class="note" id="stats-note"></p>
@@ -241,6 +242,6 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=27"></script>
+<script src="app.js?v=28"></script>
 </body>
 </html>
