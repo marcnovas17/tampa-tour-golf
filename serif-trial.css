@@ -19,3 +19,5 @@ h3{font-size:clamp(20px,4vw,28px)}
 .row .pos{font-size:22px}
 footer b{font-size:22px}
 .board-top b{color:#fff}
+/* review fixes: leftover mono spots follow the serif */
+.sc-card thead th small,.fgrid-h small,.fgrid span{font-family:var(--serif)}
