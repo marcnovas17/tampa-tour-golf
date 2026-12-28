@@ -473,7 +473,7 @@ function renderUpcoming(date) {
 /* ---------- player profiles ---------- */
 const initials = n => String(n).split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join("").toUpperCase();
 const avatar = (n, cls = "") => { const p = profiles.get(n); return p && p.photo_url ? `<img class="av ${cls}" src="${esc(p.photo_url)}" alt="" loading="lazy">` : `<span class="av ${cls}" aria-hidden="true">${esc(initials(n))}</span>`; };
-const PFIELDS = [["hometown", "Hometown"], ["college", "College"], ["best_round", "Best round"], ["club", "Club he trusts most"], ["weakness", "Golf weakness"]];
+const PFIELDS = [["hometown", "Hometown"], ["college", "College"], ["best_round", "Best round"], ["club", "Go-to club"], ["weakness", "Weakness"]];
 function playerStats(n) {
   const R = D.results, played = R.filter(r => r.rows.some(x => String(x[1] || "").trim() === n));
   const st = seasonStats(R).find(p => p.name === n);
@@ -485,11 +485,11 @@ function renderPlayer(n) {
   const el = $("player-body"), ro = (D.roster || []).find(x => x[0].toLowerCase() === String(n).toLowerCase());
   if (!ro) { el.innerHTML = `<a class="crumb" href="#/roster">‹ Roster</a><h2>Player not found</h2><p class="lead">Check the roster for the full list.</p>`; return "Roster"; }
   const name = ro[0], p = profiles.get(name) || {}, S = playerStats(name), champs = S.seasons.filter(s => s.champ);
-  const facts = PFIELDS.filter(([k]) => p[k]).map(([k, l]) => `<div><span>${l}</span><b>${esc(p[k])}</b></div>`).join("");
+  const facts = PFIELDS.filter(([k]) => p[k]).map(([k, l]) => `<div><dt>${l}</dt><dd>${esc(p[k])}</dd></div>`).join("");
   el.innerHTML = `<a class="crumb" href="#/roster">‹ Roster</a>
   <div class="ph">${avatar(name, "lg")}<div class="ph-t">${champs.map(s => `<span class="champ-tag">${s.year} Champion</span>`).join(" ")}<h2>${esc(name)}</h2><p>Handicap index <b>${Number(ro[1]).toFixed(1)}</b></p></div></div>
-  <div class="pstats"><div><span>Events</span><b>${S.events}</b></div><div><span>Wins</span><b>${S.wins}</b></div><div><span>Best finish</span><b>${esc(S.best)}</b></div>${S.seasons.map(s => `<div><span>${s.year} pts</span><b>${s.pts}</b></div>`).join("")}</div>
-  ${facts ? `<div class="gfacts pfacts">${facts}</div>` : ""}
+  <div class="pstats"><div><span>Events</span><b>${S.events}</b></div><div><span>Wins</span><b>${S.wins}</b></div><div><span>Best</span><b>${esc(S.best)}</b></div>${S.seasons.map(s => `<div><span>${s.year} pts</span><b>${s.pts}</b></div>`).join("")}</div>
+  ${facts ? `<dl class="pfacts">${facts}</dl>` : ""}
   ${p.bio ? `<h3>Bio</h3><p class="pbio">${esc(p.bio)}</p>` : ""}
   ${!facts && !p.bio ? `<p class="lead">No profile yet. ${esc(name.split(" ")[0])} can add a photo and bio in a minute.</p>` : ""}
   <p><a class="btnlink" href="#/profile?n=${encodeURIComponent(name)}">${facts || p.bio ? "Update this profile" : "Build this profile"}</a></p>`;
