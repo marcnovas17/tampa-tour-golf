@@ -113,7 +113,7 @@
       <h2 id="live-h">Live scoring</h2>
       <p class="lead">Scores go in right here on tournament day, and the leaderboard updates for everyone as they come in.</p>
       <ol class="steps">
-        <li>One player in each foursome taps <b>Enter scores</b>, picks their group and types the group code from the chat.</li>
+        <li>One player in each foursome taps <b>Enter scores</b> and picks their group.</li>
         <li>After each hole, tap in everyone's score. It saves straight away, and anything entered with no signal sends when you're back online.</li>
         <li>Not playing? Just keep this page open to follow along. No app or account needed.</li>
       </ol>
@@ -165,7 +165,7 @@
     </div>
     <ol>
       <li id="join-1">Ask a member to add you to the Tampa Tour group chat.</li>
-      <li>Say you're in for the next event in the group chat. Once you're on the list, pick your tee time on this site with the group code from the chat.</li>
+      <li>Say you're in for the next event in the group chat. Once you're on the list, pick your tee time on this site: just choose your name.</li>
       <li id="join-3">On the day, one player per foursome enters the group's scores on this site.</li>
     </ol>
   </div>
@@ -194,7 +194,6 @@
     <h3 id="pick-h">Join this group</h3>
     <p class="hint" id="pick-where"></p>
     <label class="f"><span>Your name</span><select id="pick-name" required></select></label>
-    <label class="f" id="pick-code-wrap"><span>Group code (from the group chat)</span><input id="pick-code" autocomplete="off" autocapitalize="off"></label>
     <p class="err" id="pick-err" role="alert"></p>
     <div class="dlg-btns"><button type="button" class="ghost" id="pick-cancel">Cancel</button><button type="submit" class="save" id="pick-go">Join</button></div>
   </form>
@@ -242,6 +241,6 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="config.js"></script>
-<script src="app.js?v=26"></script>
+<script src="app.js?v=27"></script>
 </body>
 </html>

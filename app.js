@@ -462,7 +462,6 @@ async function onSheetClick(e) {
     const names = fieldList().filter(n => !taken.has(n)).sort((a, b) => a.localeCompare(b));
     const last = store.get("tt-name");
     $("pick-name").innerHTML = `<option value="">Choose your name</option>` + names.map(n => `<option${n === last ? " selected" : ""}>${esc(n)}</option>`).join("");
-    $("pick-code").value = store.get("tt-code") || "";
     $("pick-err").textContent = "";
     $("pick-go").disabled = false;
     $("pick").showModal();
@@ -481,7 +480,7 @@ $("grp-body").addEventListener("click", onSheetClick);
 $("pick-cancel").addEventListener("click", () => $("pick").close());
 $("pick-form").addEventListener("submit", async e => {
   e.preventDefault();
-  const name = $("pick-name").value, code = $("pick-code").value.trim();
+  const name = $("pick-name").value, code = "";
   if (!name) { $("pick-err").textContent = "Choose your name."; return; }
   $("pick-go").disabled = true; $("pick-err").textContent = "";
   const { data, error } = await sb.rpc("claim_spot", { p_code: code, p_event: D.event.date, p_group: pickAt.g, p_slot: pickAt.s, p_name: name });
@@ -499,7 +498,7 @@ $("pick-form").addEventListener("submit", async e => {
     return;
   }
   store.set(myKey(), { token: data, name });
-  store.set("tt-name", name); store.set("tt-code", code);
+  store.set("tt-name", name);
   $("pick").close();
   teeMsg(`You're in, ${name}. See you on the tee.`);
   await loadSignups(); render();
@@ -546,7 +545,6 @@ function drawScorer() {
   const setup = `<div class="sc-setup">
     ${TEES(E).length ? `<div class="f"><span>Tees your group plays</span><div class="tees">${TEES(E).map(t => `<button type="button" data-tee="${esc(t.name)}" aria-pressed="${c.tee === t.name}" class="ghost">${esc(t.name)}<small>${t.yards ? t.yards.reduce((a, b) => a + b, 0) + " yds" : ""}</small></button>`).join("")}</div></div>` : ""}
     ${testG !== null ? "" : `<label class="f"><span>Your foursome</span><select id="sc-g"><option value="">Choose</option>${E.groups.map((g, gi) => `<option value="${gi}"${c.g === gi ? " selected" : ""}>${esc(g.label)}${g.time ? `, ${esc(g.time)}` : ""}</option>`).join("")}</select></label>
-    ${isAdmin || practice ? "" : `<label class="f"><span>Group code (from the group chat)</span><input id="sc-code" value="${esc(code || "")}" autocomplete="off" autocapitalize="off"></label>`}
     <label class="f"><span>Add a player who isn't on the tee sheet</span><select id="sc-add"><option value="">Choose</option>${field.map(n => `<option>${esc(n)}</option>`).join("")}</select></label>`}
   </div>`;
   if (!c.names.length) { scMode = "card"; b.innerHTML = setup + `<p class="hint">${c.g === null ? "Pick your foursome to load its players from the tee sheet, or add players one by one." : "Nobody has picked a spot in this foursome yet. Add the players who are playing together."}</p>`; scStatus(); return; }
@@ -587,7 +585,7 @@ function drawScorer() {
   <tr class="sub net"><th colspan="2">Net</th>${c.names.map(n => `<td>${netTot(n)}</td>`).join("")}</tr>
   <tr class="topar net"><th colspan="2">Net to par</th>${c.names.map(n => `<td>${toPar(n, true)}</td>`).join("")}</tr></tbody></table></div>
   <p class="hint">Dots show the holes where a player gets a stroke (CH is course handicap, from the ${esc(c.tee || "")} tees). Tap any hole to enter or fix scores.${practice ? "" : " Every score saves as soon as you confirm it."}</p>
-  <details class="sc-more"><summary>Foursome, tees, code and players</summary>${setup}${(c.extra || []).length ? `<div class="row-btns">${c.extra.map(n => `<button type="button" class="linkbtn dark" data-unadd="${esc(n)}">Remove ${esc(n)}</button>`).join("")}</div>` : ""}</details>`;
+  <details class="sc-more"><summary>Foursome, tees and players</summary>${setup}${(c.extra || []).length ? `<div class="row-btns">${c.extra.map(n => `<button type="button" class="linkbtn dark" data-unadd="${esc(n)}">Remove ${esc(n)}</button>`).join("")}</div>` : ""}</details>`;
   scStatus();
 }
 function setScore(name, hole, val) {
@@ -602,7 +600,7 @@ async function flush() {
     for (const k of Object.keys(q)) {
       const [name, hole] = [k.slice(0, k.lastIndexOf("|")), +k.slice(k.lastIndexOf("|") + 1)];
       const ent = q[k] && typeof q[k] === "object" ? q[k] : { v: q[k], t: "" }, val = ent.v;
-      const { error } = await sb.rpc("post_score", { p_code: store.get("tt-code") || "", p_event: D.event.date, p_name: name, p_hole: hole, p_strokes: val, p_tee: ent.t || null });
+      const { error } = await sb.rpc("post_score", { p_code: "", p_event: D.event.date, p_name: name, p_hole: hole, p_strokes: val, p_tee: ent.t || null });
       if (error) {
         const m = String(error.message || "");
         if (m.includes("wrong_code")) { $("sc-status").textContent = "That group code isn't right, so scores aren't saving. Fix it under Foursome, code and players."; sending = false; return; }
@@ -680,7 +678,7 @@ function setAdmin(v) { isAdmin = v; $("loginlink").textContent = v ? "Open admin
 
 /* ---------- admin ---------- */
 let draft = null, tab = "event", dirty = false, banned = null, bannedOrig = [], groupCode = null, codeOrig = null;
-const TABS = [["event", "Next event"], ["tee", "Tee times"], ["scores", "Scores"], ["schedule", "Schedule"], ["standings", "Standings"], ["results", "Past events"], ["roster", "Roster"], ["banned", "Banned"], ["settings", "Group code"]];
+const TABS = [["event", "Next event"], ["tee", "Tee times"], ["scores", "Scores"], ["schedule", "Schedule"], ["standings", "Standings"], ["results", "Past events"], ["roster", "Roster"], ["banned", "Banned"]];
 const lines = s => String(s).split("\n").map(l => l.trim()).filter(Boolean);
 const csv = l => l.split(",").map(x => x.trim());
 const fld = (id, label, val, type = "text", extra = "") => `<label class="f"><span>${label}</span><input id="${id}" type="${type}" value="${esc(val)}" ${extra}></label>`;
@@ -707,7 +705,7 @@ const rowsText = r => r.rows.map(x => r.teams && !x[0] ? `- ${x[1]}, ${x[2]}` : 
 function drawAdmin() {
   $("tabs").innerHTML = TABS.map(([k, l]) => `<button type="button" role="tab" aria-selected="${k === tab}" data-tab="${k}">${l}</button>`).join("");
   const E = draft.event, b = $("adm-body");
-  if (tab === "event") b.innerHTML = `<label class="f"><span>Announcement. Shows in a bar at the top of the site for everyone. Leave empty to hide it. Don't put the group code here.</span><textarea id="a-news" rows="2">${esc(draft.announcement || "")}</textarea></label><p class="hint">Change the date when the next event is set; the tee sheet starts fresh for each new date. Leave Course empty to show the shortlist.</p><div class="fg">
+  if (tab === "event") b.innerHTML = `<label class="f"><span>Announcement. Shows in a bar at the top of the site for everyone. Leave empty to hide it.</span><textarea id="a-news" rows="2">${esc(draft.announcement || "")}</textarea></label><p class="hint">Change the date when the next event is set; the tee sheet starts fresh for each new date. Leave Course empty to show the shortlist.</p><div class="fg">
  ${fld("a-name", "Event name", E.name)}${fld("a-date", "Date", E.date, "date")}${fld("a-course", "Course (once picked)", E.course)}${fld("a-short", "Shortlist, comma separated", (E.shortlist || []).join(", "))}
  ${fld("a-teenote", "Tee times line", E.teeNote)}${fld("a-field", "Field note", E.field)}</div>
  <label class="f"><span>Who's in, comma separated. Only these players can pick a tee time. Leave empty to let anyone on the roster pick.</span><textarea id="a-in" rows="3">${esc((E.inList || []).join(", "))}</textarea></label>`;
