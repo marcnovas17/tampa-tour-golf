@@ -256,8 +256,7 @@ ${inList.length ? `<div class="fact"><span>Who's in</span><b>${inList.length} co
     const top = ranked[0][1], tiedTop = ranked.filter(x => x[1] === top);
     if (tiedTop.length > 1) $("st-p").textContent = `${tiedTop.map(x => x[0]).join(" and ")} are tied on ${top} points.`;
     else { const sec = ranked.filter(x => x[1] === ranked[1][1]); $("st-p").textContent = `${top} points, ${top - ranked[1][1]} clear of ${sec.map(x => x[0]).join(" and ")}${sec.length > 1 ? `, tied for second on ${ranked[1][1]}` : ""}.`; }
-  } else $("st-p").textContent = arch ? "" : `Everyone starts the ${CUR} season at zero${D.event && (D.event.date || "").startsWith(String(CUR)) ? `. First up: ${D.event.name}, ${dt(D.event.date).toLocaleDateString("en-US", { month: "short", day: "numeric" })}` : ""}.${lastChamp ? ` ${lastChamp.champion} is the ${lastChamp.year} champion.` : ""}`;
-  if (!arch && ranked.length > 1 && lastChamp) $("st-p").textContent += ` ${lastChamp.champion} is the ${lastChamp.year} champion.`;
+  } else $("st-p").textContent = "";
   const max = ranked[0]?.[1] || 1;
   $("rows").innerHTML = S.map(x => `<div class="row"><span class="pos">${x[1] > 0 ? posOf(x[1]) : "–"}</span><span class="nm">${esc(x[0])}${arch && arch.champion === x[0] ? ` <span class="champ-tag">Champion</span>` : ""}</span><div class="bar"><i style="width:${Math.max(0, x[1]) / max * 100}%"></i></div><span class="pts">${esc(x[1])}</span></div>`).join("");
   $("st-zero").textContent = "";
