@@ -676,3 +676,15 @@ nav .brand{display:flex;align-items:center;gap:12px;color:inherit;text-decoratio
 nav img[src="logo-mark.svg"]{width:32px;height:40px;object-fit:contain}
 footer img[src="logo-mark.svg"]{object-fit:contain}
 nav .brand img.word{width:99px;height:36px;display:block}
+/* home banner: crest lockup */
+.hero{grid-template-columns:1fr;justify-items:center;text-align:center;min-height:auto;padding-block:clamp(16px,4vw,48px)}
+.hero-copy{display:flex;flex-direction:column;align-items:center;width:100%}
+.hero h1.banner{margin:0;line-height:0;font-size:0}
+.hero h1.banner img{width:min(88vw,520px);height:auto;display:block}
+.hero .kicker{margin-top:14px}
+.hero .sub{margin-inline:auto;text-align:center}
+.hero-btns{justify-content:center}
+#next{width:100%;max-width:640px;text-align:left}
+@media(max-width:760px){.hero{text-align:center;padding-top:6px}.hero h1.banner img{width:min(80vw,340px)}.hero .sub{margin:10px auto 16px;font-size:16px}.hero-btns{justify-content:center}}
+.hero{min-height:0!important;padding-block:clamp(16px,3vw,40px)!important}
+header.band:has(.hero){padding-top:clamp(8px,2vw,24px)}
