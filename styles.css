@@ -753,3 +753,5 @@ header.band:has(.hero){padding-top:clamp(8px,2vw,24px)}
 .st-season:empty{display:none}
 .champ-tag{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:#f6b51e;color:#0b3320;font-size:.68em;font-weight:700;letter-spacing:.04em;text-transform:uppercase;vertical-align:middle}
 .st-season .seg{display:inline-flex;width:auto}
+/* segmented toggles: selected pill follows the rounded track */
+.seg button{border-radius:7px}
