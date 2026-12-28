@@ -688,3 +688,22 @@ nav .brand img.word{width:99px;height:36px;display:block}
 @media(max-width:760px){.hero{text-align:center;padding-top:6px}.hero h1.banner img{width:min(80vw,340px)}.hero .sub{margin:10px auto 16px;font-size:16px}.hero-btns{justify-content:center}}
 .hero{min-height:0!important;padding-block:clamp(16px,3vw,40px)!important}
 header.band:has(.hero){padding-top:clamp(8px,2vw,24px)}
+/* home banner v2: serif title left, crest right */
+.hero{grid-template-columns:minmax(0,1.4fr) minmax(0,.8fr)!important;justify-items:stretch;text-align:left;align-items:center}
+.hero-copy{align-items:flex-start}
+.hero h1.serif{font-family:Georgia,'Times New Roman',serif;font-weight:700;color:#f4f0e4;text-transform:uppercase;font-size:clamp(64px,10vw,128px);line-height:.92;letter-spacing:.01em;margin:6px 0 0}
+.hero h1.serif span{display:block;color:#f4f0e4}
+.hero .sub{margin-inline:0;text-align:left}
+.hero-btns{justify-content:flex-start}
+#next{margin-inline:0}
+.hero .logo.crest{grid-column:2;grid-row:1;justify-self:center;width:min(100%,280px);aspect-ratio:68/86;filter:none}
+@media(max-width:760px){
+ .hero{grid-template-columns:minmax(0,1fr) auto!important;column-gap:14px;text-align:left}
+ .hero-copy{display:contents}
+ .hero .kicker{grid-column:1/-1;grid-row:1;margin:0}
+ .hero h1.serif{grid-column:1;grid-row:2;font-size:clamp(48px,15vw,68px);margin:4px 0 0}
+ .hero .logo.crest{grid-column:2;grid-row:2;width:min(28vw,112px);justify-self:end;align-self:center}
+ .hero .sub,.hero-btns,#next,.hero-copy>*:not(.kicker):not(h1){grid-column:1/-1}
+ .hero .sub{margin:12px 0 16px;font-size:16px;text-align:left}
+ .hero-btns{justify-content:flex-start}
+}
