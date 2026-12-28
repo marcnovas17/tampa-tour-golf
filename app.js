@@ -473,7 +473,7 @@ function renderUpcoming(date) {
 /* ---------- player profiles ---------- */
 const initials = n => String(n).split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join("").toUpperCase();
 const avatar = (n, cls = "") => { const p = profiles.get(n); return p && p.photo_url ? `<img class="av ${cls}" src="${esc(p.photo_url)}" alt="" loading="lazy">` : `<span class="av ${cls}" aria-hidden="true">${esc(initials(n))}</span>`; };
-const PFIELDS = [["hometown", "Hometown"], ["home_course", "Home course"], ["college", "College"], ["best_round", "Best round"], ["club", "Club he trusts most"], ["weakness", "Golf weakness"]];
+const PFIELDS = [["hometown", "Hometown"], ["college", "College"], ["best_round", "Best round"], ["club", "Club he trusts most"], ["weakness", "Golf weakness"]];
 function playerStats(n) {
   const R = D.results, played = R.filter(r => r.rows.some(x => String(x[1] || "").trim() === n));
   const st = seasonStats(R).find(p => p.name === n);
@@ -488,7 +488,6 @@ function renderPlayer(n) {
   const facts = PFIELDS.filter(([k]) => p[k]).map(([k, l]) => `<div><span>${l}</span><b>${esc(p[k])}</b></div>`).join("");
   el.innerHTML = `<a class="crumb" href="#/roster">‹ Roster</a>
   <div class="ph">${avatar(name, "lg")}<div class="ph-t">${champs.map(s => `<span class="champ-tag">${s.year} Champion</span>`).join(" ")}<h2>${esc(name)}</h2><p>Handicap index <b>${Number(ro[1]).toFixed(1)}</b></p></div></div>
-  ${p.quote ? `<blockquote class="pq">“${esc(p.quote)}”</blockquote>` : ""}
   <div class="pstats"><div><span>Events</span><b>${S.events}</b></div><div><span>Wins</span><b>${S.wins}</b></div><div><span>Best finish</span><b>${esc(S.best)}</b></div>${S.seasons.map(s => `<div><span>${s.year} pts</span><b>${s.pts}</b></div>`).join("")}</div>
   ${facts ? `<div class="gfacts pfacts">${facts}</div>` : ""}
   ${p.bio ? `<h3>Bio</h3><p class="pbio">${esc(p.bio)}</p>` : ""}
@@ -506,13 +505,12 @@ function renderProfileForm() {
   <form id="pf" class="pform">
     <label class="f"><span>Your name</span><select id="pf-name" required><option value="">Choose your name</option>${names.map(n => `<option${n === pre ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
     <div class="pf-photo"><span class="av lg" id="pf-prev">?</span><label class="btnlink ghost">Choose photo<input type="file" id="pf-file" accept="image/*" hidden></label></div>
-    ${PFIELDS.map(([k, l]) => `<label class="f"><span>${l}</span><input id="pf-${k}" maxlength="${k === "weakness" ? 80 : 60}" placeholder="${{ hometown: "Tampa, FL", home_course: "Westchase", college: "USF", best_round: "78 at Heritage Isles", club: "56° wedge", weakness: "Three-putts" }[k]}"></label>`).join("")}
+    ${PFIELDS.map(([k, l]) => `<label class="f"><span>${l}</span><input id="pf-${k}" maxlength="${k === "weakness" ? 80 : 60}" placeholder="${{ hometown: "Tampa, FL", college: "USF", best_round: "78 at Heritage Isles", club: "56° wedge", weakness: "Three-putts" }[k]}"></label>`).join("")}
     <label class="f"><span>Short bio (a few sentences)</span><textarea id="pf-bio" rows="4" maxlength="600"></textarea></label>
-    <label class="f"><span>One-line trash talk</span><input id="pf-quote" maxlength="140"></label>
     <button type="submit" class="save" id="pf-go">Send for approval</button>
     <p class="hint" id="pf-msg" role="status"></p>
   </form>`;
-  const fill = () => { const n = $("pf-name").value, p = profiles.get(n) || {}; PFIELDS.forEach(([k]) => $(`pf-${k}`).value = p[k] || ""); $("pf-bio").value = p.bio || ""; $("pf-quote").value = p.quote || "";
+  const fill = () => { const n = $("pf-name").value, p = profiles.get(n) || {}; PFIELDS.forEach(([k]) => $(`pf-${k}`).value = p[k] || ""); $("pf-bio").value = p.bio || "";
     $("pf-prev").outerHTML = p.photo_url ? `<img class="av lg" id="pf-prev" src="${esc(p.photo_url)}" alt="">` : `<span class="av lg" id="pf-prev">${n ? esc(initials(n)) : "?"}</span>`; };
   fill(); $("pf-name").addEventListener("change", fill);
   $("pf-file").addEventListener("change", async e => {
@@ -524,7 +522,7 @@ function renderProfileForm() {
     e.preventDefault(); const n = $("pf-name").value; if (!n) { $("pf-msg").textContent = "Pick your name first."; return; }
     if (!sb) { $("pf-msg").textContent = "Can't reach the server right now. Try again in a minute."; return; }
     $("pf-go").disabled = true; $("pf-msg").textContent = "Sending…";
-    const v = id => $(id).value.trim(), args = { p_name: n, p_bio: v("pf-bio"), p_quote: v("pf-quote"), p_photo: pfPhoto || "" };
+    const v = id => $(id).value.trim(), args = { p_name: n, p_bio: v("pf-bio"), p_quote: "", p_home_course: "", p_photo: pfPhoto || "" };
     PFIELDS.forEach(([k]) => args["p_" + k] = v(`pf-${k}`));
     const { error } = await sb.rpc("submit_profile", args);
     $("pf-go").disabled = false;
@@ -829,7 +827,7 @@ function drawAdmin() {
     if (subs === null) { b.innerHTML = `<p class="hint">Loading profile submissions…</p>`; loadSubs(); return; }
     const pubs = [...profiles.values()].sort((a, c) => a.name.localeCompare(c.name));
     b.innerHTML = `<p class="hint">Players send these from the Build your profile page (tampatourgolf.com/#/profile). Nothing shows on the site until you approve it. Approving replaces that player's current profile.</p>
-    <h3>Waiting for approval (${subs.length})</h3>${subs.length ? subs.map(x => `<div class="sub-card">${x.photo ? `<img class="av lg" src="${x.photo}" alt="">` : `<span class="av lg">${esc(initials(x.name))}</span>`}<div><b>${esc(x.name)}</b><dl>${[...PFIELDS, ["bio", "Bio"], ["quote", "Trash talk"]].filter(([k]) => x[k]).map(([k, l]) => `<dt>${l}:</dt> <dd>${esc(x[k])}</dd>`).join("")}</dl>
+    <h3>Waiting for approval (${subs.length})</h3>${subs.length ? subs.map(x => `<div class="sub-card">${x.photo ? `<img class="av lg" src="${x.photo}" alt="">` : `<span class="av lg">${esc(initials(x.name))}</span>`}<div><b>${esc(x.name)}</b><dl>${[...PFIELDS, ["bio", "Bio"]].filter(([k]) => x[k]).map(([k, l]) => `<dt>${l}:</dt> <dd>${esc(x[k])}</dd>`).join("")}</dl>
       <div class="row-btns"><button type="button" class="save sm" data-subok="${x.id}">Approve</button><button type="button" class="ghost sm" data-subno="${x.id}">Reject</button></div></div></div>`).join("") : `<p class="hint">Nothing waiting.</p>`}
     <h3>On the site (${pubs.length})</h3>${pubs.length ? `<div class="blist">${pubs.map(p => `<div class="bi"><div><b>${esc(p.name)}</b><span>${p.photo_url ? "Photo" : "No photo"}${p.bio ? " · bio" : ""}</span></div><button type="button" class="ghost sm" data-pubrm="${esc(p.name)}">Remove</button></div>`).join("")}</div>` : `<p class="hint">No profiles yet.</p>`}`;
     return;
@@ -878,7 +876,7 @@ async function approveSub(x) {
     if (up.error) throw up.error;
     photo_url = sb.storage.from("player-photos").getPublicUrl(path).data.publicUrl;
   }
-  const row = { name: x.name, photo_url, updated_at: new Date().toISOString(), bio: x.bio, quote: x.quote };
+  const row = { name: x.name, photo_url, updated_at: new Date().toISOString(), bio: x.bio, quote: null, home_course: null };
   PFIELDS.forEach(([k]) => row[k] = x[k]);
   const { error } = await sb.from("profiles").upsert(row); if (error) throw error;
   await sb.from("profile_submissions").delete().eq("id", x.id);
