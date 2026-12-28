@@ -755,3 +755,4 @@ header.band:has(.hero){padding-top:clamp(8px,2vw,24px)}
 .st-season .seg{display:inline-flex;width:auto}
 /* segmented toggles: selected pill follows the rounded track */
 .seg button{border-radius:7px}
+.dbadge b.tbd{font-size:.62em;letter-spacing:.04em}
