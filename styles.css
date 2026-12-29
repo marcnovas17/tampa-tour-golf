@@ -805,3 +805,7 @@ dl.pfacts dd{margin:0;font-size:17px;line-height:1.35;text-transform:none;letter
 .pf-btns{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
 /* admin tabs: wrap onto a second line on wider screens so no tab hides off the edge (mouse users can't swipe) */
 @media (min-width:640px){.tabs{flex-wrap:wrap;overflow-x:visible;row-gap:4px}}
+/* names never break inside a word: wrap only between first and last name */
+.rp b,.slot .n,.lbr .n,.row .nm,.fgrid b,.gp .n,.bi b,.sub-card b,.ph h2{overflow-wrap:normal;word-break:normal;hyphens:none}
+.roster{grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr))}
+.rp{grid-template-columns:38px minmax(0,1fr) 3.6em 2.6em}
