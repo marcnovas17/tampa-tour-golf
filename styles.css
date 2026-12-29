@@ -803,3 +803,5 @@ dl.pfacts>div{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:12px;al
 dl.pfacts dt{margin:0;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:light-dark(#9a6b00,#f6b51e);white-space:nowrap}
 dl.pfacts dd{margin:0;font-size:17px;line-height:1.35;text-transform:none;letter-spacing:0;font-weight:500;overflow-wrap:anywhere}
 .pf-btns{display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+/* admin tabs: wrap onto a second line on wider screens so no tab hides off the edge (mouse users can't swipe) */
+@media (min-width:640px){.tabs{flex-wrap:wrap;overflow-x:visible;row-gap:4px}}
